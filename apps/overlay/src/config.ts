@@ -43,7 +43,8 @@ export function readConfig(loc: Location = window.location): OverlayConfig {
   const q = new URLSearchParams(loc.search);
   const token = loc.pathname.match(/\/o\/([^/?#]+)/)?.[1] ?? q.get("t") ?? "demo";
   const w = Number(q.get("w") ?? 1);
-  const c = (q.get("c") ?? "c1") as Scenario;
+  const compact = window.matchMedia("(max-width: 640px), (orientation: portrait)").matches;
+  const c = (q.get("c") ?? (compact ? "c3" : "c1")) as Scenario;
   const reduce = q.get("reduce") === "1" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   return {
     token,
@@ -69,7 +70,7 @@ export function readConfig(loc: Location = window.location): OverlayConfig {
     handle: q.get("h") ?? "kiami",
     demo: q.get("demo") === "1" || token === "demo",
     preview: q.get("preview") === "1",
-    api: q.get("api"),
+    api: token === "demo" ? null : (import.meta.env.VITE_API_URL || loc.origin),
   };
 }
 

@@ -13,6 +13,7 @@
     "messaging": "tsx src/scripts/messaging.ts"
   },
   "dependencies": {
+    "@echogarden/espeak-ng-emscripten": "0.3.5",
     "@electric-sql/pglite": "^0.2.17",
     "@fastify/cors": "^10.1.0",
     "@fastify/multipart": "^9.4.0",

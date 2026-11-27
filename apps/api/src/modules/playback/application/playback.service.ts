@@ -154,7 +154,7 @@ export async function pushWidgetData(ctx: Ctx, streamerId: string, only?: Output
 export async function overlayBootstrap(ctx: Ctx, token: string): Promise<OverlayBootstrap> {
   const row = await tokenRow(ctx, token);
   const s = await streamerById(ctx, row.streamerId);
-  const wsBase = ctx.env.PUBLIC_API_URL.replace(/^http/, "ws").replace(/\/$/, "");
+    const wsBase = (ctx.env.PUBLIC_REALTIME_ORIGIN ?? ctx.env.PUBLIC_API_URL).replace(/^http/, "ws").replace(/\/$/, "");
   return {
     kind: row.kind as WidgetKind,
     streamerId: s.id,

@@ -1,3 +1,4 @@
+import { hmacSha256 } from "../../src/shared/security/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { eq } from "drizzle-orm";
@@ -165,5 +166,22 @@ describe("SDD: webhook, ledger e saída principal", () => {
     clock += 31 * 86400_000;
     auth = await login();
     expect((await call("PUT", "/v1/streamer/handle", { handle: "kiami" }, auth)).status).toBe(200);
+  });
+
+  it("reprocessa uma confirmação recebida antes da referência ficar disponível", async () => {
+    const id = await order();
+    const before = await balances();
+    const created = await call("POST", "/v1/public/orders/"+id+"/payments",{method:"reference"});
+    const payment = created.body.payment;
+    const ref = "delayed-"+id;
+    const payload = JSON.stringify({id:"event-"+id,ref,status:"confirmed",amount:payment.amount});
+    const notify = () => built.app.inject({method:"POST",url:"/v1/webhooks/payments/sandbox",headers:{
+      "content-type":"application/json","x-signature":hmacSha256(built.ctx.env.SANDBOX_WEBHOOK_SECRET,payload)
+    },payload});
+    expect((await notify()).statusCode).toBe(503);
+    await built.ctx.db.update(schema.payments).set({providerRef:ref}).where(eq(schema.payments.id,payment.id));
+    expect((await notify()).statusCode).toBe(200);
+    expect((await notify()).json().duplicate).toBe(true);
+    expect((await balances()).pending-before.pending).toBe(450);
   });
 });

@@ -37,7 +37,7 @@ function effectWav(tones: number[]) {
 export async function seedCatalog(ctx: Ctx) {
   for (const v of VOICES) {
     await ctx.db.insert(schema.voices).values(v).onConflictDoNothing();
-    const key = `samples/voice-${v.id}.wav`;
+    const key = `samples/${ctx.tts.name}-voice-${v.id}.${["azure", "elevenlabs"].includes(ctx.tts.name) ? "mp3" : "wav"}`;
     if (!(await ctx.storage.get(key))) {
       const r = await ctx.tts.synthesize(`Olá, eu sou a voz ${v.name} do Fedha Live.`, { provider: v.provider, providerVoiceId: v.providerVoiceId }).catch(() => null);
       if (r) await ctx.storage.put(key, r.data, r.mime);

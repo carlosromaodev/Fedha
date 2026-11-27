@@ -1,4 +1,5 @@
-export type PaymentMethod = "mcx" | "reference" | "unitel_money" | "afrimoney" | "card";
+import type { PaymentMethod } from "@fedha/contracts";
+export type { PaymentMethod } from "@fedha/contracts";
 export type GatewayStatus = "pending" | "confirmed" | "declined" | "expired" | "error";
 
 export interface CreateChargeInput {

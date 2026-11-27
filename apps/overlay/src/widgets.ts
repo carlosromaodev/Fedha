@@ -15,7 +15,7 @@ const BRAND = `<span class="brand"><b>Fedha</b> LIVE</span>`;
  * → pausa final (1 s, super +2 s) → saída (300–500 ms, nunca antes do som acabar).
  * Se o som não carregar em 5 s, o texto fica 6 s sem som e o widget segue.
  */
-export async function playAlert(host: HTMLElement, a: Alert, cfg: OverlayConfig, queueSize: number) {
+export async function playAlert(host: HTMLElement, a: Alert, cfg: OverlayConfig, queueSize: number, onStart:()=>void) {
   const level = levelOf(a.amountKz, cfg);
   const minimal = cfg.scenario === "c4";
   const el = document.createElement("div");
@@ -64,15 +64,14 @@ export async function playAlert(host: HTMLElement, a: Alert, cfg: OverlayConfig,
   }
 
   // 3 · Leitura: duração do som; barra, deslizar e karaoke
-  const audio = new Audio(a.audioUrl);
-  audio.volume = cfg.volume;
+  const audio = cfg.demo ? null : new Audio(a.audioUrl);
   let duration = a.durationMs;
-  const loaded = await Promise.race([
-    new Promise<boolean>((r) => { audio.oncanplaythrough = () => r(true); audio.onerror = () => r(false); audio.load(); }),
-    wait(5000).then(() => false),
-  ]);
-  if (loaded) { duration = Math.round((audio.duration || a.durationMs / 1000) * 1000); void audio.play().catch(() => {}); }
-  else duration = Math.max(a.durationMs, 6000);
+  if(audio) {
+    audio.volume = cfg.volume;
+    await audio.play();
+    if(Number.isFinite(audio.duration)) duration = audio.duration * 1000;
+  }
+  onStart();
   const bar = el.querySelector<HTMLElement>(".bar i")!;
   const spans = [...el.querySelectorAll<HTMLElement>(".txt span")];
   const scroll = el.querySelector<HTMLElement>(".scroll");
@@ -80,9 +79,10 @@ export async function playAlert(host: HTMLElement, a: Alert, cfg: OverlayConfig,
   const time = el.querySelector<HTMLElement>(".wave .t");
   el.classList.add("reading");
   const t0 = performance.now();
-  await new Promise<void>((done) => {
+  await new Promise<void>((done,fail) => {
     const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
+      if(audio?.error || (audio && t-t0 > duration + 15000)) { audio?.pause(); fail(new Error("audio_failed")); return; }
+      const p = audio ? (audio.ended ? 1 : Math.min(.999,audio.currentTime*1000/duration)) : Math.min(1, (t-t0)/duration);
       bar.style.width = `${p * 100}%`;
       if (cfg.karaoke && spans.length) {
         const k = Math.floor(p * spans.length);
@@ -157,7 +157,7 @@ export function renderQr(host: HTMLElement, cfg: OverlayConfig) {
     host.innerHTML = cfg.preview ? `<div class="w5 off">W5 desligado · ${cfg.destination === "tiktok" ? "TikTok" : "Instagram"} não permite QR no ecrã</div>` : "";
     return;
   }
-  const url = `https://fedha.live/${cfg.handle}`;
+  const url = `${location.origin}/${cfg.handle}`;
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();

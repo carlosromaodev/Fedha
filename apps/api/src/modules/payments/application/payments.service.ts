@@ -1,3 +1,4 @@
+import { chargeable } from "../../../integrations/payments/providers";
 import { and, desc, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 import type { CreatePaymentBody } from "@fedha/contracts";
 import { schema, type DbOrTx } from "../../../shared/database/client";
@@ -17,6 +18,7 @@ type Payment = typeof schema.payments.$inferSelect;
 const TTL_MIN: Record<PaymentMethod, (s: Awaited<ReturnType<typeof getSettings>>) => number> = {
   mcx: (s) => s.mcxTtlMinutes,
   unitel_money: (s) => s.mcxTtlMinutes,
+  kwik: (s) => s.mcxTtlMinutes,
   afrimoney: (s) => s.mcxTtlMinutes,
   reference: (s) => s.referenceTtlMinutes,
   card: () => 15,
@@ -30,13 +32,15 @@ export async function createPayment(ctx: Ctx, orderId: string, body: CreatePayme
     throw conflict("order_not_payable", order.status === "expired" ? "Este pedido expirou. Cria um novo." : "Este pedido já não aceita pagamentos.");
   const settings = await getSettings(ctx);
   if (!settings.activeMethods.includes(body.method)) throw unprocessable("method_unavailable", "Este método de pagamento não está disponível.", { field: "method" });
-  if (["mcx", "unitel_money", "afrimoney"].includes(body.method) && !body.phone)
+  if (["mcx", "kwik", "unitel_money", "afrimoney"].includes(body.method) && !body.phone)
     throw unprocessable("phone_required", "Indica o número de telemóvel associado à conta.", { field: "phone" });
 
   await assertNotSelfPayment(ctx, order.streamerId, body.phone, order.id);
   const ttl = TTL_MIN[body.method](settings);
   const expiresAt = new Date(now.getTime() + ttl * 60_000);
   const gateway = ctx.gateways.forMethod(body.method);
+  if(!chargeable(ctx,body.method)) throw new AppError(503,"method_unavailable","Este método ainda não está disponível para pagamentos reais.");
+  if(ctx.env.NODE_ENV==="production" && order.kind==="text" && ctx.env.TTS_PROVIDER!=="elevenlabs" && ctx.env.TTS_PROVIDER!=="espeak" && !(ctx.env.TTS_PROVIDER==="azure" && ctx.env.AZURE_TTS_KEY && ctx.env.AZURE_TTS_REGION)) throw new AppError(503,"voice_unavailable","A leitura de mensagens está temporariamente indisponível.");
   const id = uuid();
 
   // Pagamentos pendentes anteriores deste pedido deixam de valer (se chegarem, são tratados como duplicados).
@@ -55,7 +59,7 @@ export async function createPayment(ctx: Ctx, orderId: string, body: CreatePayme
     });
   } catch (err) {
     const reason = err instanceof ProviderNotConfiguredError ? err.message : "O serviço de pagamentos não respondeu. Tenta de novo ou muda de método.";
-    await ctx.db.update(schema.payments).set({ status: "error", failureReason: reason, updatedAt: ctx.now() }).where(eq(schema.payments.id, id));
+    await ctx.db.update(schema.payments).set({ status: "error", failureReason: reason, updatedAt: ctx.now() }).where(and(eq(schema.payments.id,id),eq(schema.payments.status,"created")));
     ctx.log.error({ err, paymentId: id }, "falha ao criar cobrança");
     throw new AppError(502, "gateway_error", reason);
   }
@@ -64,13 +68,13 @@ export async function createPayment(ctx: Ctx, orderId: string, body: CreatePayme
   await ctx.db.update(schema.payments).set({
     providerRef: result.providerRef, status, referenceEntity: result.referenceEntity ?? null, referenceNumber: result.referenceNumber ?? null,
     redirectUrl: result.redirectUrl ?? null, failureReason: result.failureReason ?? null, raw: result.raw ?? null, updatedAt: ctx.now(),
-  }).where(eq(schema.payments.id, id));
+  }).where(and(eq(schema.payments.id,id),eq(schema.payments.status,"created")));
   await ctx.db.update(schema.orders).set({
     status: status === "pending" ? "awaiting_payment" : "payment_failed",
     statusReason: status === "pending" ? null : result.failureReason ?? "Pagamento recusado.",
     expiresAt,
     donorPhone: order.donorPhone ?? body.phone ?? null,
-  }).where(eq(schema.orders.id, order.id));
+  }).where(and(eq(schema.orders.id,order.id),inArray(schema.orders.status,["awaiting_payment","payment_failed"])));
   await audit(ctx, { actorType: "donor", action: "payment.created", targetType: "payment", targetId: id, data: { orderId: order.id, method: body.method }, ip });
   await publishOrder(ctx, order.id);
   if (result.status === "confirmed") await confirmPayment(ctx, id, order.amount);
@@ -80,6 +84,7 @@ export async function createPayment(ctx: Ctx, orderId: string, body: CreatePayme
 // ------------------------------------------------------------- webhooks
 /** Webhook assinado do gateway. Idempotente: o mesmo evento duas vezes não faz nada. */
 export async function handleWebhook(ctx: Ctx, provider: string, headers: Record<string, string | string[] | undefined>, rawBody: string) {
+  if(provider==="sandbox" && ctx.env.NODE_ENV==="production") throw notFound("Fornecedor");
   const gateway = ctx.gateways.byName(provider);
   if (!gateway) throw notFound("Fornecedor");
   const ok = gateway.verifyWebhook(headers, rawBody);
@@ -94,20 +99,22 @@ export async function handleWebhook(ctx: Ctx, provider: string, headers: Record<
     .values({ id: uuid(), provider, eventId: ev.eventId, payload: body, signatureOk: true, createdAt: ctx.now() })
     .onConflictDoNothing()
     .returning({ id: schema.webhookEvents.id });
-  if (inserted.length === 0) return { duplicate: true };
-  const eventRowId = inserted[0]!.id;
+  const previous = inserted.length ? null : await ctx.db.query.webhookEvents.findFirst({where:and(eq(schema.webhookEvents.provider,provider),eq(schema.webhookEvents.eventId,ev.eventId))});
+  if(previous?.processedAt) return { duplicate: true };
+  const eventRowId = inserted[0]?.id ?? previous!.id;
 
   try {
     const payment = ev.paymentId
-      ? await ctx.db.query.payments.findFirst({ where: eq(schema.payments.id, ev.paymentId) })
+      ? await ctx.db.query.payments.findFirst({ where: and(eq(schema.payments.provider,provider),eq(schema.payments.id, ev.paymentId)) })
       : await ctx.db.query.payments.findFirst({ where: and(eq(schema.payments.provider, provider), eq(schema.payments.providerRef, ev.providerRef ?? "")) });
     if (!payment) throw new Error(`pagamento desconhecido (${ev.paymentId ?? ev.providerRef})`);
     if (ev.status === "confirmed") await confirmPayment(ctx, payment.id, ev.amount ?? payment.amount);
     else if (ev.status === "declined" || ev.status === "expired" || ev.status === "error") await failPayment(ctx, payment.id, ev.status);
-    await ctx.db.update(schema.webhookEvents).set({ processedAt: ctx.now() }).where(eq(schema.webhookEvents.id, eventRowId));
+    await ctx.db.update(schema.webhookEvents).set({ processedAt: ctx.now(),error:null }).where(eq(schema.webhookEvents.id, eventRowId));
   } catch (err) {
     await ctx.db.update(schema.webhookEvents).set({ error: String(err) }).where(eq(schema.webhookEvents.id, eventRowId));
     ctx.log.error({ err, provider, eventId: ev.eventId }, "webhook não processado");
+    throw new AppError(503,"webhook_retry","Não foi possível processar a confirmação. Reenvia o evento.");
   }
   return { duplicate: false };
 }
@@ -133,6 +140,7 @@ export async function confirmPayment(ctx: Ctx, paymentId: string, receivedAmount
     lateAccepted = st.state === "open" || st.state === "offline_queue";
   }
   await ctx.db.transaction(async (tx) => {
+    await tx.select({id:schema.orders.id}).from(schema.orders).where(eq(schema.orders.id,preOrder.id)).for("update");
     const p = await tx.query.payments.findFirst({ where: eq(schema.payments.id, paymentId) });
     if (!p || p.status === "confirmed" || p.status.startsWith("refund")) return;
     const o = (await tx.query.orders.findFirst({ where: eq(schema.orders.id, p.orderId) }))!;
@@ -172,11 +180,12 @@ export async function failPayment(ctx: Ctx, paymentId: string, status: "declined
   const p = await ctx.db.query.payments.findFirst({ where: eq(schema.payments.id, paymentId) });
   if (!p || !["created", "pending"].includes(p.status)) return;
   const msg = reason ?? (status === "declined" ? "Pagamento recusado." : status === "expired" ? "O prazo para pagar terminou." : "Erro no pagamento.");
-  await ctx.db.update(schema.payments).set({ status, failureReason: msg, updatedAt: ctx.now() }).where(eq(schema.payments.id, p.id));
+  const changed = await ctx.db.update(schema.payments).set({ status, failureReason: msg, updatedAt: ctx.now() }).where(and(eq(schema.payments.id,p.id),inArray(schema.payments.status,["created","pending"]))).returning({id:schema.payments.id});
+  if(!changed.length) return;
   const o = await getOrder(ctx, p.orderId);
   if (o.status === "awaiting_payment") {
     const next = status === "expired" ? "expired" : "payment_failed";
-    await ctx.db.update(schema.orders).set({ status: next, statusReason: msg }).where(eq(schema.orders.id, o.id));
+    await ctx.db.update(schema.orders).set({ status: next, statusReason: msg }).where(and(eq(schema.orders.id,o.id),eq(schema.orders.status,"awaiting_payment")));
   }
   ctx.bus.emit("payment.updated", { paymentId, orderId: p.orderId, status });
   await publishOrder(ctx, p.orderId);

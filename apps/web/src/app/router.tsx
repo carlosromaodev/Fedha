@@ -1,7 +1,16 @@
+import { api, ApiError } from "../shared/api/client";
+import type { Me } from "@fedha/contracts";
+import AccountFlow, {homeFor} from "../features/auth/AccountFlow";
+import {useLocation} from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
-import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
-import { AdminLayout, AuthLayout, StreamerLayout } from "../layouts";
-import { DraftProvider } from "../features/composer/store";
+import { createBrowserRouter, redirect, Navigate, Outlet } from "react-router-dom";
+import { AdminLayout, StreamerLayout } from "../layouts";
+
+function AccountPage(){const {pathname}=useLocation();return <AccountFlow key={pathname}/>;}
+const requireRole = (role: Me["role"]) => async () => {
+  try {const me=await api<Me>("/me"); if(me.role!==role)return redirect(homeFor(me)); return me;}
+  catch(e){if(e instanceof ApiError && e.status===401)return redirect("/auth/entrar");throw e;}
+};
 
 const L = (f: () => Promise<{ default: React.ComponentType }>) => {
   const C = lazy(f);
@@ -9,75 +18,66 @@ const L = (f: () => Promise<{ default: React.ComponentType }>) => {
 };
 const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<div className="skel" style={{ height: 4 }} />}>{children}</Suspense>;
 
-const Donor = () => <DraftProvider><S><Outlet /></S></DraftProvider>;
+const Donor = () => <S><Outlet /></S>;
 const Lazy = ({ children }: { children: ReactNode }) => <S>{children}</S>;
 
+const work = (key: keyof typeof import("../features/streamer/Workspace")) => L(async()=>({default:(await import("../features/streamer/Workspace"))[key] as React.ComponentType}));
+const donor = (key: keyof typeof import("../features/checkout/CheckoutFlow")) => L(async()=>({default:(await import("../features/checkout/CheckoutFlow"))[key]}));
 export const router = createBrowserRouter([
-  { path: "/", element: <Lazy>{L(() => import("../pages/public/p1-landing"))}</Lazy> },
-  { path: "/pedido", element: <Lazy>{L(() => import("../pages/public/p5-order-lookup"))}</Lazy> },
+  ...["/", "/mensagens", "/widgets", "/taxas", "/sobre", "/ajuda"].map(path => ({ path, element: <Lazy>{L(() => import("../pages/public/site/Site"))}</Lazy> })),
+  { path: "/pedido", element: <Lazy>{donor("LookupPage")}</Lazy> },
+
+  ...["/auth/entrar","/auth/recuperar","/auth/2fa","/auth/registo","/auth/verificar","/auth/link","/boas-vindas"].map(path=>({path,element:<AccountPage/>})),
+  { path: "/verificacao", loader:requireRole("streamer"), element: <Lazy>{work("Kyc")}</Lazy> },
 
   {
-    path: "/auth",
-    element: <AuthLayout />,
-    children: [
-      { path: "entrar", element: <Lazy>{L(() => import("../pages/auth/a3-login"))}</Lazy> },
-      { path: "recuperar", element: <Lazy>{L(() => import("../pages/auth/a4-recover-password"))}</Lazy> },
-      { path: "2fa", element: <Lazy>{L(() => import("../pages/auth/a5-two-factor"))}</Lazy> },
-    ],
-  },
-  { path: "/auth/registo", element: <Lazy>{L(() => import("../pages/auth/a1-register"))}</Lazy> },
-  { path: "/auth/verificar", element: <Lazy>{L(() => import("../pages/auth/a2-verify"))}</Lazy> },
-  { path: "/auth/link", element: <Lazy>{L(() => import("../pages/auth/a2-verify/Link"))}</Lazy> },
-  { path: "/boas-vindas", element: <Lazy>{L(() => import("../pages/auth/a6-onboarding"))}</Lazy> },
-  { path: "/verificacao", element: <Lazy>{L(() => import("../pages/auth/a7-kyc"))}</Lazy> },
-
-  {
-    path: "/painel",
+    path: "/painel", id:"streamer", loader:requireRole("streamer"),
     element: <StreamerLayout />,
     children: [
-      { index: true, element: <Lazy>{L(() => import("../pages/streamer/s1-dashboard"))}</Lazy> },
-      { path: "fila", element: <Lazy>{L(() => import("../pages/streamer/s2-live-queue"))}</Lazy> },
-      { path: "player", element: <Lazy>{L(() => import("../pages/streamer/s3-player"))}</Lazy> },
-      { path: "widgets", element: <Lazy>{L(() => import("../pages/streamer/s6-widgets"))}</Lazy> },
-      { path: "widgets/ajuda", element: <Lazy>{L(() => import("../pages/streamer/s6-widgets/Troubleshoot"))}</Lazy> },
-      { path: "widgets/:id", element: <Lazy>{L(() => import("../pages/streamer/s6-widgets/Customize"))}</Lazy> },
+      { index: true, element: <Lazy>{work("Dashboard")}</Lazy> },
+      { path: "fila", element: <Lazy>{work("Queue")}</Lazy> },
+      { path: "player", element: <Lazy>{work("PlayerSetup")}</Lazy> },
+      { path: "widgets", element: <Lazy>{work("Widgets")}</Lazy> },
+      { path: "widgets/ajuda", element: <Lazy>{work("WidgetHelp")}</Lazy> },
+      { path: "widgets/:id", element: <Lazy>{work("Widgets")}</Lazy> },
       { path: "overlay", element: <Navigate to="/painel/widgets" replace /> },
-      { path: "historico", element: <Lazy>{L(() => import("../pages/streamer/s4-history"))}</Lazy> },
-      { path: "carteira", element: <Lazy>{L(() => import("../pages/streamer/s11-withdrawals"))}</Lazy> },
-      { path: "metas", element: <Lazy>{L(() => import("../pages/streamer/s7-goals"))}</Lazy> },
-      { path: "pagina", element: <Lazy>{L(() => import("../pages/streamer/s8-public-page"))}</Lazy> },
-      { path: "precos", element: <Lazy>{L(() => import("../pages/streamer/s5-pricing"))}</Lazy> },
+      { path: "historico", element: <Lazy>{work("History")}</Lazy> },
+      { path: "carteira", element: <Lazy>{work("Wallet")}</Lazy> },
+      { path: "metas", element: <Lazy>{work("Goals")}</Lazy> },
+      { path: "pagina", element: <Lazy>{work("Profile")}</Lazy> },
+      { path: "precos", element: <Lazy>{work("Pricing")}</Lazy> },
       { path: "filtros", element: <Navigate to="/painel/precos" replace /> },
-      { path: "assistentes", element: <Lazy>{L(() => import("../pages/streamer/s10-assistants"))}</Lazy> },
-      { path: "notificacoes", element: <Lazy>{L(() => import("../pages/streamer/s13-notifications"))}</Lazy> },
-      { path: "conta", element: <Lazy>{L(() => import("../pages/streamer/s14-settings"))}</Lazy> },
-      { path: "ajuda", element: <Lazy>{L(() => import("../pages/streamer/s15-support"))}</Lazy> },
+      { path: "assistentes", element: <Lazy>{work("Assistants")}</Lazy> },
+      { path: "notificacoes", element: <Lazy>{work("Notifications")}</Lazy> },
+      { path: "conta", element: <Lazy>{work("Account")}</Lazy> },
+      { path: "ajuda", element: <Lazy>{work("Help")}</Lazy> },
     ],
   },
+  {path:"/player/:token",element:<Lazy>{L(()=>import("../features/player/LivePlayer"))}</Lazy>},
   // Player em ecrã inteiro, pensado para o telemóvel ligado à coluna.
-  { path: "/player", element: <Lazy>{L(() => import("../pages/streamer/s3-player/Mobile"))}</Lazy> },
+  { path: "/player", loader:requireRole("streamer"), element: <Lazy>{work("PlayerSetup")}</Lazy> },
 
-  { path: "/assistente", element: <Lazy>{L(() => import("../pages/assistant/as2-live-queue"))}</Lazy> },
-  { path: "/assistente/convite/:token", element: <Lazy>{L(() => import("../pages/assistant/as1-streamer-select"))}</Lazy> },
-  { path: "/assistente/player", element: <Lazy>{L(() => import("../pages/assistant/as3-player"))}</Lazy> },
+  { path: "/assistente", loader:requireRole("assistant"), element: <Lazy>{L(()=>import("../features/assistant/Assistant"))}</Lazy> },
+  { path: "/assistente/convite/:token", element: <Lazy>{L(()=>import("../features/assistant/Assistant"))}</Lazy> },
+  { path: "/assistente/player", loader:requireRole("assistant"), element: <Lazy>{L(()=>import("../features/assistant/Assistant"))}</Lazy> },
 
   {
-    path: "/admin",
+    path: "/admin", id:"admin", loader:requireRole("admin"),
     element: <AdminLayout />,
     children: [
-      { index: true, element: <Lazy>{L(() => import("../pages/admin/b1-overview"))}</Lazy> },
-      { path: "transacoes", element: <Lazy>{L(() => import("../pages/admin/b4-transactions"))}</Lazy> },
-      { path: "reembolsos", element: <Lazy>{L(() => import("../pages/admin/b4-transactions/Failures"))}</Lazy> },
-      { path: "falhas", element: <Lazy>{L(() => import("../pages/admin/b4-transactions/Failures"))}</Lazy> },
-      { path: "levantamentos", element: <Lazy>{L(() => import("../pages/admin/b6-withdrawals"))}</Lazy> },
-      { path: "streamers", element: <Lazy>{L(() => import("../pages/admin/b2-streamers"))}</Lazy> },
-      { path: "verificacoes", element: <Lazy>{L(() => import("../pages/admin/b3-kyc-queue"))}</Lazy> },
-      { path: "reconciliacao", element: <Lazy>{L(() => import("../pages/admin/b5-reconciliation"))}</Lazy> },
-      { path: "antifraude", element: <Lazy>{L(() => import("../pages/admin/b7-fraud"))}</Lazy> },
-      { path: "moderacao", element: <Lazy>{L(() => import("../pages/admin/b8-moderation"))}</Lazy> },
-      { path: "configuracoes", element: <Lazy>{L(() => import("../pages/admin/b9-settings"))}</Lazy> },
-      { path: "suporte", element: <Lazy>{L(() => import("../pages/admin/b10-support"))}</Lazy> },
-      { path: "papeis", element: <Lazy>{L(() => import("../pages/admin/b11-admins-audit"))}</Lazy> },
+      { index: true, element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "transacoes", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "reembolsos", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "falhas", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "levantamentos", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "streamers", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "verificacoes", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "reconciliacao", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "antifraude", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "moderacao", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "configuracoes", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "suporte", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
+      { path: "papeis", element: <Lazy>{L(()=>import("../features/admin/Operations"))}</Lazy> },
     ],
   },
 
@@ -85,11 +85,13 @@ export const router = createBrowserRouter([
   {
     element: <Donor />,
     children: [
-      { path: "/:handle", element: L(() => import("../pages/public/p2-streamer-page")) },
-      { path: "/:handle/pagar", element: L(() => import("../pages/public/p3-checkout")) },
-      { path: "/:handle/pagar/express", element: L(() => import("../pages/public/p3-checkout/Express")) },
-      { path: "/:handle/pagar/referencia", element: L(() => import("../pages/public/p3-checkout/Reference")) },
-      { path: "/r/:id", element: L(() => import("../pages/public/p4-confirmation")) },
+      { path: "/:handle", element: donor("DonorPage") },
+      { path: "/:handle/pagar", element: donor("PayPage") },
+      { path: "/:handle/pagar/express", element: donor("PayPage") },
+      { path: "/:handle/pagar/referencia", element: donor("PayPage") },
+      { path: "/pedido/:id", element: donor("ReceiptPage") },
+      {path:"/r/:id/recibo",element:donor("PrintableReceipt")},
+      { path: "/r/:id", element: donor("ReceiptPage") },
     ],
   },
 ]);

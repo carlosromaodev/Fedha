@@ -2,6 +2,7 @@
   "name": "fedha-live",
   "private": true,
   "scripts": {
+    "dev": "pnpm --parallel --filter @fedha/api --filter @fedha/web dev",
     "dev:api": "pnpm --filter @fedha/api dev",
     "dev:web": "pnpm --filter @fedha/web dev"
   }

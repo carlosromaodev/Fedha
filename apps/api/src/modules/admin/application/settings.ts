@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   donorDailyMaxAmount: 100_000,
   mcxTtlMinutes: 5,
   referenceTtlMinutes: 60,
-  activeMethods: ["mcx", "reference"],
+  activeMethods: ["mcx", "kwik", "reference"],
   maxCharsCeiling: 300,
   atypicalAmount: 100_000,
   samePhoneHourlyAlert: 10,

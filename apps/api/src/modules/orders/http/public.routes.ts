@@ -1,3 +1,4 @@
+import { chargeable } from "../../../integrations/payments/providers";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -21,13 +22,13 @@ import * as orders from "../application/orders.service";
 import * as payments from "../../payments/application/payments.service";
 import { FAQ } from "../../support/application/support.service";
 
-const METHOD_LABEL = { mcx: "Multicaixa Express", reference: "Referência Multicaixa", unitel_money: "Unitel Money", afrimoney: "Afrimoney", card: "Cartão Visa/Mastercard" } as const;
+const METHOD_LABEL = { mcx: "Multicaixa Express", kwik: "Kwik", reference: "Referência Multicaixa", unitel_money: "Unitel Money", afrimoney: "Afrimoney", card: "Cartão Visa/Mastercard" } as const;
 
 async function catalog(ctx: Ctx) {
   const voices = await ctx.db.select().from(schema.voices).where(eq(schema.voices.active, true));
   const effects = await ctx.db.select().from(schema.soundEffects).where(eq(schema.soundEffects.active, true));
   return {
-    voices: voices.map((v) => ({ id: v.id, name: v.name, description: v.description, premium: v.premium, sampleUrl: ctx.storage.publicUrl(`samples/voice-${v.id}.wav`) })),
+    voices: voices.map((v) => ({ id: v.id, name: v.name, description: v.description, premium: v.premium, sampleUrl: ctx.storage.publicUrl(`samples/${ctx.tts.name}-voice-${v.id}.${["azure", "elevenlabs"].includes(ctx.tts.name) ? "mp3" : "wav"}`) })),
     effects: effects.map((e) => ({ id: e.id, name: e.name, url: e.storageKey ? ctx.storage.publicUrl(e.storageKey) : null })),
   };
 }
@@ -41,8 +42,8 @@ export async function publicRoutes(app: FastifyInstance, ctx: Ctx) {
   r.get("/v1/public/platform", async () => {
     const s = await getSettings(ctx);
     return {
-      platformFeePercent: s.platformFeePercent, withdrawalFee: s.withdrawalFee, withdrawalMin: s.withdrawalMin, retentionHours: s.retentionHours,
-      methods: (Object.keys(METHOD_LABEL) as (keyof typeof METHOD_LABEL)[]).map((id) => ({ id, label: METHOD_LABEL[id], active: s.activeMethods.includes(id) })),
+      defaultPricing:s.defaultPricing, platformFeePercent: s.platformFeePercent, withdrawalFee: s.withdrawalFee, withdrawalMin: s.withdrawalMin, retentionHours: s.retentionHours,
+      methods: (Object.keys(METHOD_LABEL) as (keyof typeof METHOD_LABEL)[]).map((id) => ({ id, label: METHOD_LABEL[id], active: s.activeMethods.includes(id) && chargeable(ctx,id) })),
       ...(await catalog(ctx)),
     };
   });
@@ -59,7 +60,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: Ctx) {
       id: s.id, handle: s.handle, displayName: s.displayName, bio: s.bio, avatarUrl: s.avatarUrl, bannerUrl: s.bannerUrl, socials: s.socials,
       verified: s.kycStatus === "approved", isLive: streamers.isEffectivelyLive(ctx, s), platform: s.platform,
       acceptState: accept.state, acceptMessage: accept.message, thankYouMessage: s.thankYouMessage,
-      pricing: await getPricing(ctx, s.id), ...(await catalog(ctx)), methods: settings.activeMethods,
+      pricing: await getPricing(ctx, s.id), ...(await catalog(ctx)), methods: settings.activeMethods.filter(m=>chargeable(ctx,m)),
       goal: await activeGoal(ctx, s.id),
       recentMessages: s.showRecentMessages ? await streamers.recentPlayed(ctx, s.id, 5) : null,
       topDonors: s.showTopDonors ? await streamers.topDonors(ctx, s.id, new Date(ctx.now().getTime() - 30 * 86400_000), 5) : null,

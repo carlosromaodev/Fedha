@@ -8,6 +8,7 @@ const Env = z.object({
   HOST: z.string().default("0.0.0.0"),
   /** URL pública da API (links de áudio e webhooks). */
   PUBLIC_API_URL: z.string().default("http://localhost:3333"),
+  PUBLIC_REALTIME_ORIGIN: z.string().url().optional(),
   /** URL pública do site (página do doador, overlay, Player). */
   PUBLIC_WEB_URL: z.string().default("http://localhost:5173"),
   /** URL pública do overlay (apps/overlay). Por omissão igual ao site. */
@@ -48,7 +49,11 @@ const Env = z.object({
   EMIS_GPO_BASE_URL: z.string().optional(),
 
   // TTS
-  TTS_PROVIDER: z.enum(["mock", "azure"]).default("mock"),
+  TTS_PROVIDER: z.enum(["espeak", "mock", "azure", "elevenlabs"]).default("espeak"),
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_NZINGA: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_KANDIMBA: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_NGOLA: z.string().min(1).optional(),
   AZURE_TTS_KEY: z.string().optional(),
   AZURE_TTS_REGION: z.string().optional(),
 
@@ -78,7 +83,12 @@ export type Env = z.infer<typeof Env>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const env = Env.parse(source);
+  if (env.TTS_PROVIDER === "elevenlabs" && !(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_NZINGA && env.ELEVENLABS_VOICE_KANDIMBA && env.ELEVENLABS_VOICE_NGOLA)) {
+    throw new Error("Configura a chave ElevenLabs e os IDs das vozes Nzinga, Kandimba e Ngola.");
+  }
   if (env.NODE_ENV === "production") {
+    if (!/^postgres(ql)?:\/\//.test(env.DATABASE_URL ?? "")) throw new Error("Define DATABASE_URL com o PostgreSQL de produção");
+    if (env.SEED_DEMO) throw new Error("Desliga SEED_DEMO em produção");
     if (env.JWT_SECRET.startsWith("dev-")) throw new Error("JWT_SECRET tem de ser definido em produção");
     if (/^0+$/.test(env.ENCRYPTION_KEY)) throw new Error("ENCRYPTION_KEY tem de ser definido em produção");
     if (env.DEV_EXPOSE_OTP) throw new Error("DEV_EXPOSE_OTP não pode estar ligado em produção");

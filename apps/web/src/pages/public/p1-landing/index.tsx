@@ -1,85 +1,74 @@
+﻿import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Logo, Wave } from "../../../shared/ui";
-import { CyclingTalao } from "../../../layouts";
+import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Banknote, CircleHelp, Headphones, Link2, Mic2, MonitorPlay, Pause, Play, Radio, Smartphone, Volume2 } from "lucide-react";
+import { Logo } from "../../../shared/ui";
+import "./studio.css";
 
-const SCENARIOS = [
-  { t: "PC com OBS ou Streamlabs", d: "Cola o link do overlay como Browser Source. YouTube, Twitch, Kick, Facebook e TikTok com stream key." },
-  { t: "PC com TikTok LIVE Studio", d: "Adiciona o link como Link Source. A mensagem aparece e toca na live." },
-  { t: "Telemóvel com PRISM ou CameraFi Live", d: "Adiciona o link como fonte web e transmite a partir do telemóvel." },
-  { t: "Só a app no telemóvel", d: "Abre o Player noutro aparelho ou numa coluna: as mensagens tocam em voz alta." },
+const samples = [
+  { name: "Mila", message: "Kiami, essa vitória foi da banda toda!", amount: "1 000 Kz" },
+  { name: "Dário", message: "Manda um abraço para o pessoal de Viana!", amount: "500 Kz" },
+  { name: "Lúcia", message: "Mais uma partida, estamos contigo!", amount: "500 Kz" },
 ];
 
-/** P1 — Página inicial. */
-export default function Landing() {
-  return (
-    <div>
-      <section className="land-hero">
-        <div className="inner">
-          <div className="row between">
-            <Logo />
-            <nav className="row" style={{ gap: 26, fontSize: 14.5 }}>
-              <a className="hide-m" href="#como" style={{ color: "var(--branco)", textDecoration: "none" }}>Como funciona</a>
-              <a className="hide-m" href="#apps" style={{ color: "var(--branco)", textDecoration: "none" }}>Para streamers</a>
-              <a className="hide-m" href="#como" style={{ color: "var(--branco)", textDecoration: "none" }}>Preços</a>
-              <Link className="hide-m" to="/auth/entrar" style={{ color: "var(--branco)", textDecoration: "none", fontWeight: 600 }}>Entrar</Link>
-              <Link className="btn-route sinal sm" style={{ width: 150 }} to="/auth/registo"><span className="label">Criar conta</span><span className="dot" /></Link>
-            </nav>
-          </div>
-          <div className="land-grid">
-            <div>
-              <p className="eyebrow" style={{ color: "var(--sinal)", marginTop: 56 }}>Para streamers de TikTok, YouTube e Instagram</p>
-              <h1 style={{ marginTop: 18 }}>Dinheiro<br />que se ouve.</h1>
-              <p style={{ maxWidth: 520, marginTop: 24, fontSize: 18, fontWeight: 300, lineHeight: 1.55, color: "rgba(255,255,255,.88)" }}>
-                Os teus seguidores pagam em Kwanza e a mensagem aparece no ecrã da live, lida em voz alta. Sem app nova: funciona com o programa que já usas.
-              </p>
-              <div className="row" style={{ gap: 12, marginTop: 32, flexWrap: "wrap" }}>
-                <Link className="btn-route sinal" style={{ width: 290 }} to="/auth/registo"><span className="label">Criar conta de streamer</span><span className="dot" /></Link>
-                <Link className="btn ghost-light" style={{ height: 52, padding: "0 44px" }} to="/auth/entrar">Entrar</Link>
-              </div>
-              <div className="chips" style={{ marginTop: 22 }}>
-                {["TikTok", "YouTube", "Instagram", "Kick", "Twitch", "Facebook"].map((p) => <span key={p} className="chip word" style={{ background: "transparent", border: "1px solid rgba(255,255,255,.35)", color: "var(--branco)" }}>{p}</span>)}
-              </div>
-            </div>
-            <div className="land-card hide-m">
-              <div className="row" style={{ gap: 14 }}>
-                <span className="land-sym" aria-hidden />
-                <div><small style={{ color: "rgba(255,255,255,.75)" }}>A tocar agora</small><br /><b>Kiami Gamer · TikTok LIVE</b></div>
-              </div>
-              <div style={{ color: "var(--tinta)" }}><CyclingTalao /></div>
-              <div className="row" style={{ gap: 12, fontSize: 13 }}><Wave n={9} /> 38 lives a receber mensagens agora</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="land-sec" id="como">
-        <span className="eyebrow">Como funciona</span>
-        <div className="land-steps" style={{ marginTop: 16 }}>
-          {[
-            ["01", "Partilha o teu link", "fedha.live/o-teu-nome na bio. O espectador escreve ou grava e vê o preço na hora."],
-            ["02", "Paga em Kwanza", "Multicaixa Express ou Referência Multicaixa. Sem conta, sem cartão estrangeiro."],
-            ["03", "Toca na live", "A mensagem entra na fila, aparece no ecrã e é lida em voz alta. 90% do valor é teu."],
-          ].map(([n, t, d]) => (
-            <div key={n} className="card pad-l stack" style={{ gap: 10 }}>
-              <span className="n">{n}</span><h3 style={{ fontSize: 18 }}>{t}</h3><p className="muted" style={{ lineHeight: 1.5 }}>{d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="land-sec" id="apps" style={{ paddingTop: 0 }}>
-        <span className="eyebrow">Um só link, qualquer app</span>
-        <div className="grid g2" style={{ marginTop: 16 }}>
-          {SCENARIOS.map((s) => (
-            <div key={s.t} className="card"><b>{s.t}</b><p className="muted" style={{ marginTop: 6, lineHeight: 1.5 }}>{s.d}</p></div>
-          ))}
-        </div>
-      </section>
-
-      <footer className="land-sec row between" style={{ borderTop: "1px solid var(--linha)", fontSize: 13 }}>
-        <span className="muted">© 2026 Fedha LIVE · Luanda</span>
-        <Link to="/pedido" className="link">Consultar um pedido</Link>
-      </footer>
+function SoundDesk() {
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [notice, setNotice] = useState("");
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  const sample = samples[index]!;
+  const stop = () => {
+    if (utterance.current) {
+      utterance.current.onend = null;
+      utterance.current.onerror = null;
+      utterance.current = null;
+      window.speechSynthesis.cancel();
+    }
+    setPlaying(false);
+  };
+  useEffect(() => () => { if (utterance.current) window.speechSynthesis.cancel(); }, []);
+  function listen() {
+    if (playing) { stop(); return; }
+    if (!("speechSynthesis" in window)) { setNotice("A leitura em voz alta está indisponível neste navegador."); return; }
+    const voice = new SpeechSynthesisUtterance(sample.message);
+    voice.lang = "pt-PT";
+    voice.onend = () => { setPlaying(false); utterance.current = null; };
+    voice.onerror = () => { setPlaying(false); setNotice("A voz está indisponível neste dispositivo."); };
+    utterance.current = voice;
+    setNotice(""); setPlaying(true);
+    window.speechSynthesis.speak(voice);
+  }
+  return <section className={"sound-desk" + (playing ? " playing" : "")} aria-label="Demonstração de uma mensagem paga">
+    <header><span><Radio size={17}/> Estúdio Fedha</span><small>Demonstração</small></header>
+    <div className="record-zone" aria-hidden="true"><div className="record"><div className="record-label"><i/></div></div>
+      <div className="sound-bars">{Array.from({ length: 27 }, (_, i) => <b key={i} style={{height: 5 + ((i * 17) % 29), animationDelay: (i * -.08) + "s"}}/>)}</div>
     </div>
-  );
+    <div className="air-ticket" key={index}><div><small>Mensagem para Kiami Gamer</small><strong>{sample.name}</strong><p>“{sample.message}”</p></div><b>{sample.amount}</b></div>
+    <footer><button onClick={listen}>{playing ? <Pause/> : <Play/>}{playing ? "Parar amostra" : "Ouvir amostra"}</button><button onClick={() => { stop(); setNotice(""); setIndex(i => (i + 1) % samples.length); }}>Outra mensagem <ArrowRight/></button></footer>
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
+
+export default function Landing() {
+  return <main className="studio-home">
+    <header className="studio-nav"><Logo/><nav aria-label="Menu principal"><a href="#como">Como funciona</a><a href="#precos">Preços</a><Link to="/auth/entrar">Entrar <ArrowUpRight size={16}/></Link></nav></header>
+    <section className="studio-hero"><div className="studio-intro"><div className="studio-kicker"><Radio size={18}/> Mensagens pagas para lives</div>
+      <h1>Dinheiro<br/>que se <em>ouve.</em></h1><p>Os teus seguidores escrevem ou gravam uma mensagem, pagam em Kwanza e fazem-se ouvir na tua transmissão.</p>
+      <div className="studio-actions"><Link className="studio-primary" to="/auth/registo">Criar conta de streamer <ArrowUpRight/></Link><Link to="/kiami">Experimentar <ArrowRight size={16}/></Link></div>
+    </div><SoundDesk/></section>
+    <section className="studio-how" id="como"><div className="studio-section-title"><h2>Do público para o ar.</h2><ArrowDown/></div>
+      <div className="signal-flow">{[
+        {Icon: Link2, title:"Partilha o teu link", text:"Coloca a tua página Fedha na bio ou no chat da live."},
+        {Icon: Mic2, title:"Recebe uma mensagem", text:"O espectador escreve ou grava, vê o preço e paga por Multicaixa."},
+        {Icon: Volume2, title:"Ouve na transmissão", text:"A mensagem entra na fila e o alerta aparece no ecrã com som."},
+      ].map(({Icon,title,text}) => <article key={title}><Icon/><h3>{title}</h3><p>{text}</p></article>)}</div>
+    </section>
+    <section className="studio-info"><div><h2>A tua configuração</h2>{[
+      {Icon: MonitorPlay, name:"OBS e Streamlabs", detail:"Adiciona o link do overlay como Browser Source."},
+      {Icon: AudioLines, name:"TikTok LIVE Studio", detail:"Adiciona o overlay como Link Source para mostrar a mensagem e tocar o áudio."},
+      {Icon: Smartphone, name:"PRISM e CameraFi Live", detail:"Adiciona o link como fonte web na transmissão pelo telemóvel."},
+      {Icon: Headphones, name:"Só a app no telemóvel", detail:"Abre o Player num segundo aparelho para reproduzir o som."}
+    ].map(({Icon,name,detail})=><details key={name}><summary><Icon/>{name}<span>+</span></summary><p>{detail}</p></details>)}</div>
+    <article id="precos"><Banknote/><h2>Quanto recebes?</h2><strong>90<span>%</span></strong><p>Na demonstração, recebes 900 Kz por uma mensagem de 1 000 Kz. A comissão da plataforma é de 100 Kz.</p><Link to="/kiami">Ver preços de uma mensagem <ArrowRight/></Link></article></section>
+    <footer className="studio-end"><Logo/><Link to="/pedido"><CircleHelp size={16}/> Consultar um pedido</Link></footer>
+  </main>;
 }

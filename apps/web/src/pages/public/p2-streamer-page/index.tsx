@@ -1,6 +1,7 @@
+﻿import { Mic, MessageSquareText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Field, LiveBadge, RouteButton, Tag, VoiceMeter, Wave, Logo } from "../../../shared/ui";
+import { Field, LiveBadge, RouteButton, Tag, Wave, Logo } from "../../../shared/ui";
 import { PLATFORM_LABEL, effects, pricing, queue, streamer, voices } from "../../../shared/mocks/data";
 import { FILTER_MSG, checkMessage, priceText, textTier } from "../../../shared/lib/rules";
 import { cx, kz, mmss } from "../../../shared/lib/format";
@@ -77,6 +78,8 @@ export default function StreamerPage() {
           </div>
           <p className="muted light sp-bio" style={{ marginTop: 12, fontSize: 14, lineHeight: 1.5 }}>{streamer.bio}</p>
 
+          <details className="sp-live-details">
+          <summary><span className="live">Ao vivo</span><span>{waiting} na fila · espera estimada de {Math.max(1, Math.round(waiting * 0.4))} min</span><span className="details-arrow" aria-hidden>⌄</span></summary>
           <div className="card verde" style={{ marginTop: 16 }} aria-live="polite">
             <div className="row between">
               <span className="eyebrow" style={{ color: "rgba(255,255,255,.8)" }}>A tocar agora na live</span>
@@ -100,12 +103,14 @@ export default function StreamerPage() {
               </div>
             ))}
           </div>
+          </details>
         </section>
 
         <section className="sp-compose stack" style={{ gap: 12 }}>
-          <div className="seg" role="tablist">
-            <button role="tab" aria-selected={mode === "text"} className={mode === "text" ? "on" : ""} onClick={() => setMode("text")}>Texto</button>
-            <button role="tab" aria-selected={mode === "audio"} className={mode === "audio" ? "on" : ""} onClick={() => setMode("audio")}>Áudio gravado</button>
+          <div><span className="eyebrow">Passo 1 de 3 · A tua mensagem</span><h2 style={{ marginTop: 8 }}>Faz-te ouvir na live.</h2><p className="hint">Escreve ou grava. Confirma o valor antes de pagar.</p></div>
+          <div className="seg" role="group" aria-label="Tipo de mensagem">
+            <button aria-pressed={mode === "text"} className={mode === "text" ? "on" : ""} onClick={() => setMode("text")}><MessageSquareText size={17} aria-hidden />Texto</button>
+            <button aria-pressed={mode === "audio"} className={mode === "audio" ? "on" : ""} onClick={() => setMode("audio")}><Mic size={17} aria-hidden />Áudio gravado</button>
           </div>
 
           <Field label="O teu nome" error={nameError} aside={
@@ -123,7 +128,7 @@ export default function StreamerPage() {
                 <textarea value={text} maxLength={MAX} onChange={(e) => setText(e.target.value)} placeholder="Escreve o que queres que toque na live" />
               </Field>
               <div>
-                <VoiceMeter ratio={text.length / MAX} bars={44} />
+                <progress className="char-progress" value={text.length} max={MAX} aria-label="Caracteres da mensagem" />
                 <div className="sp-tiers">
                   {pricing.text.map((t) => (
                     <div key={t.max} className={cx(tier === t && "on")}>
@@ -136,11 +141,14 @@ export default function StreamerPage() {
 
               <button className="sp-listen" onClick={() => speak(text || "Escreve a mensagem para ouvires como vai soar.")}>
                 <span className="play" aria-hidden>▶</span>
-                <span className="grow" style={{ textAlign: "left" }}>Ouvir como vai soar</span>
+                <span className="grow" style={{ textAlign: "left" }}>Ouvir amostra da mensagem</span>
                 <Wave n={14} tone="verde" still />
               </button>
+              <p className="hint">Amostra com a voz do teu navegador. A voz na live pode variar.</p>
 
-              <div className="card sp-extras">
+              <details className="card sp-extras">
+                <summary><span>Personalizar mensagem</span><span className="details-arrow" aria-hidden>⌄</span></summary>
+                <div className="reveal-content">
                 <label className="sp-x">
                   <input type="checkbox" className="selo" checked={premium} onChange={(e) => setVoice(e.target.checked ? "ngola" : "nzinga")} />
                   <span className="grow"><b>Voz premium</b><small>Voz mais natural</small></span>
@@ -167,7 +175,8 @@ export default function StreamerPage() {
                   <span className="grow"><b>Prioridade</b><small>Passa à frente na fila</small></span>
                   <span className="kz">+{kz(pricing.extras.priority)}</span>
                 </label>
-              </div>
+                </div>
+              </details>
             </>
           ) : (
             <AudioComposer rec={audio} tier={audioTier} setTier={setAudioTier} />
@@ -185,8 +194,8 @@ export default function StreamerPage() {
             </small>
             <div className="kz" style={{ fontSize: 22 }}>{kz(total)}</div>
           </div>
-          <div style={{ width: 170 }}>
-            <RouteButton onClick={go} disabled={mode === "text" ? !canText && touched : !canAudio}>Continuar</RouteButton>
+          <div className="sp-continue">
+            <RouteButton onClick={go} disabled={mode === "audio" && !canAudio}>Continuar para pagamento</RouteButton>
           </div>
         </div>
       </footer>
@@ -285,3 +294,4 @@ function AudioComposer({ rec, tier, setTier }: { rec: ReturnType<typeof useRecor
     </>
   );
 }
+

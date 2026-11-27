@@ -97,7 +97,7 @@ describe("WhatsApp", () => {
 });
 
 describe("configuração", () => {
-  const prod = { NODE_ENV: "production", JWT_SECRET: "x".repeat(32), ENCRYPTION_KEY: "a".repeat(64) };
+  const prod = { NODE_ENV: "production", DATABASE_URL:"postgres://localhost/fedha", JWT_SECRET: "x".repeat(32), ENCRYPTION_KEY: "a".repeat(64) };
   it("produção recusa SMS em console e fornecedores sem credenciais", () => {
     expect(() => loadEnv(prod)).toThrow(/SMS_PROVIDER=console/);
     expect(() => loadEnv({ ...prod, SMS_PROVIDER: "ombala" })).toThrow(/OMBALA_API_TOKEN/);
