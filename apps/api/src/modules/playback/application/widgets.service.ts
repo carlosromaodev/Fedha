@@ -180,5 +180,5 @@ export async function widgetSummaries(ctx: Ctx, s: Streamer): Promise<WidgetSumm
       config: toWire(v.config, v.enabled, s),
     });
   }
-  return out;
+  return out.sort((a,b)=>a.id.localeCompare(b.id));
 }

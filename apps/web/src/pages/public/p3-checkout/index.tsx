@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Field, LiveBadge, Logo, RouteButton, Tag } from "../../../shared/ui";
+import { Field, LiveBadge, Logo, RouteButton } from "../../../shared/ui";
 import { streamer } from "../../../shared/mocks/data";
 import { kz, phone } from "../../../shared/lib/format";
 import { useDraft, type PayMethod } from "../../../features/composer/store";
@@ -78,11 +78,10 @@ export default function Checkout() {
         <span className="eyebrow">Método de pagamento</span>
 
         <div role="radiogroup" aria-label="Método de pagamento" className="stack" style={{ gap: 10 }}>
-          <div className={method === "mcx" ? "opcao on" : "opcao"} role="radio" aria-checked={method === "mcx"} tabIndex={0}
-            onClick={() => setMethod("mcx")} onKeyDown={(e) => e.key === " " && setMethod("mcx")} style={{ flexDirection: "column", alignItems: "stretch" }}>
-            <div className="row" style={{ gap: 14 }}>
-              <span className="radio" /><b className="grow">Multicaixa Express</b><span className="eyebrow">Aprovas na app</span>
-            </div>
+          <div className={method === "mcx" ? "opcao on" : "opcao"} style={{ flexDirection: "column", alignItems: "stretch" }}>
+            <label className="row" style={{ gap: 14, cursor: "pointer", minHeight: 44 }}>
+              <input className="payment-radio" type="radio" name="payment-method" checked={method === "mcx"} onChange={() => setMethod("mcx")} /><b className="grow">Multicaixa Express</b><span className="eyebrow">Aprovas na app</span>
+            </label>
             {method === "mcx" && (
               <div onClick={(e) => e.stopPropagation()}>
                 <Field label="Número de telemóvel" error={telError}>
@@ -92,22 +91,18 @@ export default function Checkout() {
               </div>
             )}
           </div>
-          <div className={method === "referencia" ? "opcao on" : "opcao"} role="radio" aria-checked={method === "referencia"} tabIndex={0}
-            onClick={() => setMethod("referencia")} onKeyDown={(e) => e.key === " " && setMethod("referencia")}>
-            <span className="radio" /><b className="grow">Referência Multicaixa</b><span className="eyebrow">ATM · Homebanking</span>
-          </div>
-          <div className="opcao disabled" aria-disabled>
-            <span className="grow">Unitel Money · Afrimoney · Cartão</span><Tag>Em breve</Tag>
-          </div>
+          <label className={method === "referencia" ? "opcao on" : "opcao"} style={{ minHeight: 76 }}>
+            <input className="payment-radio" type="radio" name="payment-method" checked={method === "referencia"} onChange={() => setMethod("referencia")} /><b className="grow">Referência Multicaixa</b><span className="eyebrow">ATM · Homebanking</span>
+          </label>
         </div>
       <div className="pub-foot ck-pay">
         <label className="row" style={{ gap: 12, alignItems: "flex-start", fontSize: 13.5, lineHeight: 1.45 }}>
           <input type="checkbox" className="selo" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>
             Aceito que a mensagem é emitida automaticamente na live após o pagamento e não pode ser cancelada.{" "}
-            <a href="#regras" onClick={(e) => e.preventDefault()}>Regras de conteúdo</a>
           </span>
         </label>
+        <details className="content-rules"><summary>Consultar regras de conteúdo</summary><p>Links, emails, números de telefone, QR e conteúdo bloqueado pelo canal não são permitidos. Verifica a mensagem e o destinatário antes de pagar. A mensagem é reproduzida automaticamente e não pode ser cancelada após o pagamento.</p></details>
         {touched && !accepted && <p className="hint erro" role="alert">Tens de aceitar para continuar.</p>}
         <RouteButton value={draft.total} disabled={!accepted} onClick={pay}>Pagar</RouteButton>
       </div>

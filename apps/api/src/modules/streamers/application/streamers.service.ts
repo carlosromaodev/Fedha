@@ -25,7 +25,7 @@ export async function streamerByUser(ctx: Ctx, userId: string): Promise<Streamer
 }
 
 export async function isHandleAvailable(ctx: Ctx, handle: string) {
-  const reserved = ["admin", "api", "painel", "auth", "pedido", "o", "p", "assistente", "fedha", "suporte", "ajuda", "media", "v1"];
+  const reserved = ["admin", "api", "painel", "auth", "pedido", "o", "p", "assistente", "fedha", "suporte", "ajuda", "mensagens", "widgets", "taxas", "sobre", "player", "verificacao", "boas-vindas", "media", "v1"];
   if (reserved.includes(handle)) return false;
   return !(await ctx.db.query.streamers.findFirst({ where: eq(schema.streamers.handle, handle) }));
 }

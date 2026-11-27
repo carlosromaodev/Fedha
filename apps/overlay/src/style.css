@@ -14,7 +14,7 @@ body { font-family: var(--font); color: var(--tinta); -webkit-font-smoothing: an
 /* C2 · TikTok LIVE Studio vertical 1080×1920: zona segura entre o topo (10%) e os comentários (35% de baixo) */
 .stage.sc-c2 { font-size: calc(100vw / 1080 * 30); }
 /* C3 · camada de 360 px no PRISM ou CameraFi */
-.stage.sc-c3, .stage.sc-c4 { font-size: calc(100vw / 360 * 12); }
+.stage.sc-c3, .stage.sc-c4 { font-size: 5vw; }
 
 .zone-alert { position: absolute; z-index: 2; }
 .sc-c1 .zone-alert { left: 3%; top: 4%; width: 32em; }
@@ -30,6 +30,7 @@ body { font-family: var(--font); color: var(--tinta); -webkit-font-smoothing: an
 .sc-c2 .zone-side.w4 { top: auto; bottom: 37%; }
 .sc-c3 .zone-side, .sc-c4 .zone-side { left: 4%; right: 4%; bottom: 3%; }
 .sc-c3 .zone-side.w3 { top: 3%; bottom: auto; }
+.sc-c3 .zone-side.w5, .sc-c4 .zone-side.w5 { width: max-content; max-width: 92%; right: auto; }
 .sc-c1 .zone-side.w6, .sc-c2 .zone-side.w6, .sc-c3 .zone-side.w6 { top: auto; bottom: 4%; }
 
 .brand { font-size: .7em; letter-spacing: -0.02em; color: var(--branco); white-space: nowrap; }
@@ -146,6 +147,10 @@ body { font-family: var(--font); color: var(--tinta); -webkit-font-smoothing: an
 .w5.pulse { animation: qr 30s ease-in-out infinite; }
 @keyframes qr { 0%, 96%, 100% { transform: none } 98% { transform: scale(1.04) } }
 .w5.off { width: auto; padding: .8em; font: 500 .5em var(--mono); color: #7d8b84; background: rgba(255,255,255,.9); }
+
+.sc-c3 .w3 .r, .sc-c4 .w3 .r { font-size: .85em; }
+.sc-c3 .w4 .row .t, .sc-c4 .w4 .row .t { font-size: .78em; }
+.sc-c3 .w5 b, .sc-c4 .w5 b { font-size: .72em; }
 
 /* Estado da ligação: só na pré-visualização do painel */
 .conn { position: absolute; right: 1%; bottom: 1%; font: 500 11px var(--mono); color: #fff; background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 4px; }

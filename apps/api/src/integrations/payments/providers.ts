@@ -1,3 +1,5 @@
+import type { Ctx } from "../../shared/context";
+import type { PaymentMethod } from "./gateway";
 import { hmacSha256, safeEqual } from "../../shared/security/crypto";
 import {
   ProviderNotConfiguredError,
@@ -88,4 +90,12 @@ export class PendingContractGateway implements PaymentGateway {
   verifyWebhook() { return false; }
   parseWebhook(): WebhookEvent { return this.fail(); }
   statement(): Promise<StatementLine[]> { return Promise.resolve().then(() => this.fail()); }
+}
+
+/** Métodos que o checkout pode realmente cobrar no ambiente actual. */
+export function chargeable(ctx:Ctx, method:PaymentMethod) {
+  const provider=ctx.gateways.forMethod(method).name;
+  if(provider==="sandbox") return ctx.env.NODE_ENV!=="production";
+  if(provider==="proxypay") return !!(ctx.env.PROXYPAY_API_KEY && ctx.env.PROXYPAY_ENTITY) && (ctx.env.NODE_ENV!=="production" || ctx.env.PROXYPAY_ENV==="production");
+  return false; // EMIS e AppyPay aguardam a activação dos adaptadores.
 }

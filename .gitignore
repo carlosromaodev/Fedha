@@ -4,4 +4,9 @@ dist/
 *.log
 .DS_Store
 coverage/
+*.tsbuildinfo
 .data/
+
+.env*
+!.env.example
+.vercel/

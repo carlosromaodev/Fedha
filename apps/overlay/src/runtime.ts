@@ -1,3 +1,4 @@
+import type { OverlayWireConfig } from "@fedha/contracts";
 import type { AlertEvent } from "@fedha/contracts";
 import type { OverlayConfig } from "./config";
 
@@ -13,6 +14,7 @@ export interface OverlayState {
 export type Alert = AlertEvent & { tier?: string; isTest?: boolean; voice?: string; priority?: boolean; effectUrl?: string };
 
 type Listener = {
+  onConfig: (config: OverlayWireConfig) => void;
   onAlert: (a: Alert) => void;
   onState: (s: Partial<OverlayState>) => void;
   onConnection: (c: "ligado" | "a_ligar" | "desligado" | "revogado") => void;
@@ -28,28 +30,47 @@ export function connect(cfg: OverlayConfig, l: Listener) {
   let retry = 0;
   let ws: WebSocket | null = null;
   let closed = false;
-  const url = `${cfg.api.replace(/^http/, "ws").replace(/\/$/, "")}/v1/realtime/overlay?token=${encodeURIComponent(cfg.token)}&w=${cfg.widget}`;
-  const open = () => {
+  const api = cfg.api;
+  const reconnect = () => {
+    if (closed) return;
+    l.onConnection("desligado");
+    retry = Math.min(retry + 1, 6);
+    setTimeout(open, Math.min(30000, 1000 * 2 ** retry));
+  };
+  const open = async () => {
+    if(closed) return;
     l.onConnection("a_ligar");
-    ws = new WebSocket(url);
-    ws.onopen = () => { retry = 0; l.onConnection("ligado"); };
+    try {
+      const response = await fetch(api + "/v1/overlay/" + encodeURIComponent(cfg.token), {cache:"no-store"});
+      if (response.status === 404 && response.headers.get("content-type")?.includes("application/json")) {
+        closed = true; l.onConnection("revogado"); return;
+      }
+      if (!response.ok) throw new Error("Overlay indisponível");
+      const url = new URL((await response.json()).wsUrl);
+      url.searchParams.set("w", String(cfg.widget));
+      if (closed) return;
+      ws = new WebSocket(url.toString());
+    } catch { reconnect(); return; }
     ws.onmessage = (m) => {
       try {
         const msg = JSON.parse(String(m.data)) as { type: string; data: unknown };
-        if (msg.type === "alert") l.onAlert(msg.data as Alert);
+        if(msg.type==="hello") { retry = 0; l.onConnection("ligado"); }
+        else if(msg.type==="config") l.onConfig(msg.data as OverlayWireConfig);
+        else if (msg.type === "alert") l.onAlert(msg.data as Alert);
         else if (msg.type === "state") l.onState(msg.data as Partial<OverlayState>);
         else if (msg.type === "revoked") { closed = true; l.onConnection("revogado"); ws?.close(); }
       } catch { /* mensagem inválida: ignorar */ }
     };
-    ws.onclose = () => {
+    ws.onclose = (event) => {
+      if(event.code===4001||event.code===4003){closed=true;l.onConnection("revogado");return;}
       if (closed) return;
-      l.onConnection("desligado");
-      retry = Math.min(retry + 1, 6);
-      setTimeout(open, Math.min(30000, 1000 * 2 ** retry));
+      reconnect();
     };
   };
   open();
   return {
+    started: (id:string) => ws?.readyState===1 && ws.send(JSON.stringify({type:"started",data:{id}})),
+    fail: (id:string,reason:string) => ws?.readyState===1 && ws.send(JSON.stringify({type:"error",data:{id,reason}})),
     ack: (id: string) => ws?.readyState === 1 && ws.send(JSON.stringify({ type: "ack", data: { id, playedAt: new Date().toISOString() } })),
     close: () => { closed = true; ws?.close(); },
   };
@@ -86,6 +107,8 @@ function demo(cfg: OverlayConfig, l: Listener) {
   };
   const t = setTimeout(next, cfg.preview ? 300 : 800);
   return {
+    started: (_id:string) => {},
+    fail: (_id:string,_reason:string) => {},
     ack: (id: string) => {
       const a = DEMO[(Number(id.split("-")[1]) - 1) % DEMO.length]!;
       state.latest = [{ name: a.donorName, kz: a.amountKz, text: a.text ?? "Mensagem de voz" }, ...state.latest].slice(0, 5);

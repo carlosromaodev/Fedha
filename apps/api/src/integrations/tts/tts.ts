@@ -15,6 +15,26 @@ export interface TtsEngine {
   synthesize(text: string, voice: TtsVoice): Promise<TtsResult>;
 }
 
+export class ElevenLabsTts implements TtsEngine {
+  name = "elevenlabs";
+  constructor(private key: string, private voices: Record<string, string>) {}
+
+  async synthesize(text: string, voice: TtsVoice): Promise<TtsResult> {
+    const id = this.voices[voice.providerVoiceId || "pt-PT-RaquelNeural"];
+    if (!id) throw new Error("Voz ElevenLabs por configurar.");
+    const response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(id) + "?output_format=mp3_44100_128", {
+      method: "POST",
+      headers: { "xi-api-key": this.key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) throw new Error("ElevenLabs TTS: HTTP " + response.status);
+    const data = Buffer.from(await response.arrayBuffer());
+    if (!data.length) throw new Error("O ElevenLabs devolveu áudio vazio.");
+    return { data, mime: "audio/mpeg", ext: "mp3", durationMs: Math.round(data.length / 16) };
+  }
+}
+
 /**
  * TTS de desenvolvimento: gera um WAV com tons suaves (um por palavra) e duração proporcional ao texto.
  * Serve para testar o overlay e o Player sem fornecedor. Não lê o texto.
@@ -37,6 +57,35 @@ export class MockTts implements TtsEngine {
       pcm.writeInt16LE(Math.round(v * 32767), i * 2);
     }
     return { data: wav(pcm, rate), mime: "audio/wav", ext: "wav", durationMs };
+  }
+}
+
+async function loadSpeechWorker() {
+  const { default: initialize } = await import("@echogarden/espeak-ng-emscripten");
+  const module = await initialize();
+  return new module.eSpeakNGWorker();
+}
+
+export class PortugueseTts implements TtsEngine {
+  name = "espeak";
+  private worker?: ReturnType<typeof loadSpeechWorker>;
+
+  async synthesize(text: string, voice: TtsVoice): Promise<TtsResult> {
+    this.worker ??= loadSpeechWorker().catch(error => {
+      this.worker = undefined;
+      throw error;
+    });
+    const worker = await this.worker;
+    const language = voice.providerVoiceId.startsWith("pt-BR") ? "pt-br" : "pt-pt";
+    worker.set_voice(language + (voice.providerVoiceId.includes("Duarte") || language === "pt-br" ? "" : "+f3"));
+    worker.set_rate(160);
+    const chunks: Buffer[] = [];
+    worker.synthesize(escapeXml(text), samples => {
+      if (samples?.length) chunks.push(Buffer.from(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength)));
+    });
+    const pcm = Buffer.concat(chunks);
+    if (!pcm.length) throw new Error("Não foi possível sintetizar a mensagem.");
+    return { data: wav(pcm, 22050), mime: "audio/wav", ext: "wav", durationMs: Math.round(pcm.length / 44.1) };
   }
 }
 

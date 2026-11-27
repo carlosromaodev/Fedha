@@ -32,6 +32,7 @@ function render() {
 }
 
 const link = connect(cfg, {
+  onConfig(config) { Object.assign(cfg,config); stage.hidden=!config.enabled; render(); },
   onAlert(a) {
     if (!hasAlert) return;
     // Dois alertas nunca se sobrepõem: fila local, um de cada vez.
@@ -53,9 +54,14 @@ async function pump() {
     const a = queue.shift()!;
     // W6: o alerta entra por cima da meta; a meta reage quando ele sai.
     if (cfg.widget === 6) sideZone.classList.add("dim");
-    await playAlert(alertZone, a, cfg, Math.max(state.queueSize, queue.length));
+    try {
+      await playAlert(alertZone, a, cfg, Math.max(state.queueSize, queue.length),()=>link.started(a.id));
+      link.ack(a.id);
+    } catch(e) {
+      alertZone.replaceChildren();
+      link.fail(a.id,e instanceof DOMException && e.name==="NotAllowedError"?"autoplay_blocked":"load_failed");
+    }
     if (cfg.widget === 6) sideZone.classList.remove("dim");
-    link.ack(a.id);
     await new Promise((r) => setTimeout(r, cfg.gapMs));
   }
   busy = false;

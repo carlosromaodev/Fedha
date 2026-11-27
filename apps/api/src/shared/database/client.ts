@@ -30,7 +30,7 @@ export async function createDb(url: string | undefined): Promise<{ db: Db; close
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const dataDir = !url || url === "memory://" ? undefined : url.replace(/^file:\/\//, "");
+  const dataDir = url === "memory://" ? undefined : (url || "./.data/postgres").replace(/^file:\/\//, "");
   if (dataDir) mkdirSync(dataDir, { recursive: true });
   const client = new PGlite(dataDir);
   const db = drizzle(client, { schema });

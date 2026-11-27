@@ -12,7 +12,7 @@ import { Scheduler } from "./shared/jobs/scheduler";
 import { registerErrorHandler } from "./shared/http/errors";
 import type { Ctx } from "./shared/context";
 import { LocalStorage, MemoryStorage, type Storage } from "./integrations/storage/storage";
-import { AzureTts, MockTts, type TtsEngine } from "./integrations/tts/tts";
+import { ElevenLabsTts, AzureTts, MockTts, PortugueseTts, type TtsEngine } from "./integrations/tts/tts";
 import { DefaultMessenger } from "./integrations/messaging/senders";
 import { SandboxGateway } from "./integrations/payments/sandbox";
 import { PendingContractGateway, ProxyPayGateway } from "./integrations/payments/providers";
@@ -59,8 +59,19 @@ export async function buildApp(opts: BuildOptions = {}): Promise<{ app: FastifyI
   const bus = new EventBus((err, event) => app.log.error({ err, event }, "evento falhou"));
   const hub = new RealtimeHub();
   const storage = opts.storage ?? (env.NODE_ENV === "test" ? new MemoryStorage(env.PUBLIC_API_URL) : new LocalStorage(env.STORAGE_DIR, env.PUBLIC_API_URL));
-  const tts: TtsEngine = env.TTS_PROVIDER === "azure" && env.AZURE_TTS_KEY && env.AZURE_TTS_REGION ? new AzureTts(env.AZURE_TTS_KEY, env.AZURE_TTS_REGION) : new MockTts();
+  const tts: TtsEngine = env.TTS_PROVIDER === "elevenlabs"
+    ? new ElevenLabsTts(env.ELEVENLABS_API_KEY!, {
+        "pt-PT-RaquelNeural": env.ELEVENLABS_VOICE_NZINGA!,
+        "pt-PT-DuarteNeural": env.ELEVENLABS_VOICE_KANDIMBA!,
+        "pt-BR-AntonioNeural": env.ELEVENLABS_VOICE_NGOLA!,
+      })
+    : env.TTS_PROVIDER === "azure" && env.AZURE_TTS_KEY && env.AZURE_TTS_REGION ? new AzureTts(env.AZURE_TTS_KEY, env.AZURE_TTS_REGION) : env.TTS_PROVIDER === "espeak" ? new PortugueseTts() : new MockTts();
   const messenger = new DefaultMessenger(env, app.log);
+  const msgStatus = messenger.status();
+  app.log.info({ sms: msgStatus.sms.provider, whatsapp: msgStatus.whatsapp.provider, email: msgStatus.email.provider }, "fornecedores de mensagens");
+  for (const [channel, st] of Object.entries(msgStatus)) {
+    if (st.missing.length) app.log.warn({ channel, provider: st.provider, missing: st.missing }, "fornecedor de mensagens sem configuração completa");
+  }
 
   const sandbox = new SandboxGateway(env.SANDBOX_WEBHOOK_SECRET, env.NODE_ENV === "test" ? 0 : env.SANDBOX_AUTO_CONFIRM_MS);
   const proxypay = new ProxyPayGateway(env.PROXYPAY_API_KEY, env.PROXYPAY_ENV, env.PROXYPAY_ENTITY);
@@ -71,6 +82,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<{ app: FastifyI
     mcx: named[env.PAYMENTS_MCX_PROVIDER]!,
     reference: named[env.PAYMENTS_REFERENCE_PROVIDER]!,
     unitel_money: named[env.PAYMENTS_WALLET_PROVIDER]!,
+    kwik: sandbox,
     afrimoney: named[env.PAYMENTS_WALLET_PROVIDER]!,
     card: named[env.PAYMENTS_CARD_PROVIDER]!,
   };

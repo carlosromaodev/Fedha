@@ -1,3 +1,4 @@
+﻿import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cx, kz } from "../lib/format";
@@ -5,7 +6,7 @@ import { cx, kz } from "../lib/format";
 export function Logo({ to = "/" }: { to?: string }) {
   return (
     <Link to={to} className="logo" aria-label="Fedha LIVE">
-      <b>Fedha</b><span>LIVE</span>
+      <i aria-hidden /><b>Fedha</b><span>LIVE</span>
     </Link>
   );
 }
@@ -17,7 +18,7 @@ export function RouteButton({ children, value, tone = "verde", size, className, 
     <button className={cx("btn-route", tone === "sinal" && "sinal", size, className)} {...rest}>
       <span className="label">{children}</span>
       {value !== undefined && <span className="val">{kz(value)}</span>}
-      <span className="dot" aria-hidden />
+      <span className="dot" aria-hidden><ArrowRight size={18} /></span>
     </button>
   );
 }
@@ -144,6 +145,14 @@ export function CodeInput({ length = 6, onComplete, error }: { length?: number; 
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.current?.focus();
+    return () => { document.body.style.overflow = overflow; previous?.focus(); };
+  }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -151,7 +160,14 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={(e) => {
+        if (e.key !== "Tab") return;
+        const items = Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select, textarea, [tabindex="0"]') ?? []).filter(el => el.getClientRects().length);
+        const first = items[0]; const last = items[items.length - 1];
+        if (!first) { e.preventDefault(); return; }
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { e.preventDefault(); first.focus(); }
+      }}>
         <h2>{title}</h2>
         {children}
       </div>
@@ -202,3 +218,4 @@ export function useCountdown(seconds: number) {
 export function copy(text: string) {
   try { void navigator.clipboard?.writeText(text); } catch { /* sem permissão */ }
 }
+

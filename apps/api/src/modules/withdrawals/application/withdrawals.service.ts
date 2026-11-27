@@ -72,6 +72,9 @@ export async function requestWithdrawal(ctx: Ctx, s: Streamer, input: { amount: 
   const now = ctx.now();
   const status = q.manualReview ? "in_review" : "approved";
   await ctx.db.transaction(async (tx) => {
+    await tx.select({ id: schema.streamers.id }).from(schema.streamers).where(eq(schema.streamers.id,s.id)).for("update");
+    const balance = await streamerBalances(tx,s.id);
+    if(balance.available < q.totalDebited) throw unprocessable("withdrawal_invalid","O saldo disponível já não cobre este levantamento.");
     await tx.insert(schema.withdrawals).values({
       id, streamerId: s.id, amount: input.amount, fee: q.fee, destinationType: input.destinationType, destinationLabel: label, destination,
       status, manualReview: q.manualReview, riskLevel: q.manualReview ? "médio" : "baixo", createdAt: now, approvedAt: status === "approved" ? now : null,

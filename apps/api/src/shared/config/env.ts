@@ -8,6 +8,7 @@ const Env = z.object({
   HOST: z.string().default("0.0.0.0"),
   /** URL pública da API (links de áudio e webhooks). */
   PUBLIC_API_URL: z.string().default("http://localhost:3333"),
+  PUBLIC_REALTIME_ORIGIN: z.string().url().optional(),
   /** URL pública do site (página do doador, overlay, Player). */
   PUBLIC_WEB_URL: z.string().default("http://localhost:5173"),
   /** URL pública do overlay (apps/overlay). Por omissão igual ao site. */
@@ -48,19 +49,32 @@ const Env = z.object({
   EMIS_GPO_BASE_URL: z.string().optional(),
 
   // TTS
-  TTS_PROVIDER: z.enum(["mock", "azure"]).default("mock"),
+  TTS_PROVIDER: z.enum(["espeak", "mock", "azure", "elevenlabs"]).default("espeak"),
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_NZINGA: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_KANDIMBA: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_NGOLA: z.string().min(1).optional(),
   AZURE_TTS_KEY: z.string().optional(),
   AZURE_TTS_REGION: z.string().optional(),
 
   // Mensagens
-  SMS_PROVIDER: z.enum(["console", "http"]).default("console"),
+  /** SMS: "ombala" (fornecedor angolano, o mesmo do MUTH e do UOR Connect), "http" (outro gateway) ou "console" (só log). */
+  SMS_PROVIDER: z.enum(["console", "ombala", "http"]).default("console"),
+  /** Remetente aprovado no fornecedor (até 11 caracteres). */
+  SMS_SENDER: z.string().max(11).default("FEDHA"),
+  OMBALA_API_URL: z.string().url().default("https://api.useombala.ao"),
+  OMBALA_API_TOKEN: z.string().optional(),
   SMS_HTTP_URL: z.string().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
-  SMS_SENDER: z.string().default("FEDHA"),
   EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Fedha Live <nao-responder@fedha.live>"),
-  WHATSAPP_PROVIDER: z.enum(["console", "meta"]).default("console"),
+  /** WhatsApp: "evolution" (Evolution API self-hosted, como no UOR Connect), "meta" (Cloud API oficial) ou "console". */
+  WHATSAPP_PROVIDER: z.enum(["console", "evolution", "meta"]).default("console"),
+  EVOLUTION_API_URL: z.string().optional(),
+  EVOLUTION_API_KEY: z.string().optional(),
+  /** Nome da instância (o número ligado por QR code) na Evolution API. */
+  EVOLUTION_INSTANCE: z.string().default("fedha"),
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_ID: z.string().optional(),
 });
@@ -69,10 +83,21 @@ export type Env = z.infer<typeof Env>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const env = Env.parse(source);
+  if (env.TTS_PROVIDER === "elevenlabs" && !(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_NZINGA && env.ELEVENLABS_VOICE_KANDIMBA && env.ELEVENLABS_VOICE_NGOLA)) {
+    throw new Error("Configura a chave ElevenLabs e os IDs das vozes Nzinga, Kandimba e Ngola.");
+  }
   if (env.NODE_ENV === "production") {
+    if (!/^postgres(ql)?:\/\//.test(env.DATABASE_URL ?? "")) throw new Error("Define DATABASE_URL com o PostgreSQL de produção");
+    if (env.SEED_DEMO) throw new Error("Desliga SEED_DEMO em produção");
     if (env.JWT_SECRET.startsWith("dev-")) throw new Error("JWT_SECRET tem de ser definido em produção");
     if (/^0+$/.test(env.ENCRYPTION_KEY)) throw new Error("ENCRYPTION_KEY tem de ser definido em produção");
     if (env.DEV_EXPOSE_OTP) throw new Error("DEV_EXPOSE_OTP não pode estar ligado em produção");
+    // Os códigos de verificação (RN-CON-02) só chegam às pessoas com um fornecedor de SMS real.
+    if (env.SMS_PROVIDER === "console") throw new Error("SMS_PROVIDER=console não envia SMS: escolhe ombala ou http em produção");
+    if (env.SMS_PROVIDER === "ombala" && !env.OMBALA_API_TOKEN) throw new Error("OMBALA_API_TOKEN tem de ser definido com SMS_PROVIDER=ombala");
+    if (env.SMS_PROVIDER === "http" && !env.SMS_HTTP_URL) throw new Error("SMS_HTTP_URL tem de ser definido com SMS_PROVIDER=http");
+    if (env.WHATSAPP_PROVIDER === "evolution" && !(env.EVOLUTION_API_URL && env.EVOLUTION_API_KEY)) throw new Error("EVOLUTION_API_URL e EVOLUTION_API_KEY têm de ser definidos com WHATSAPP_PROVIDER=evolution");
+    if (env.WHATSAPP_PROVIDER === "meta" && !(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID)) throw new Error("WHATSAPP_TOKEN e WHATSAPP_PHONE_ID têm de ser definidos com WHATSAPP_PROVIDER=meta");
   }
   return env;
 }

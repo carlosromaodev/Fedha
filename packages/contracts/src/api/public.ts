@@ -4,6 +4,7 @@ import { PricingConfig, SoundEffect, Voice } from "./pricing";
 
 // ------------------------------------------------------------- P1 / P2
 export const PlatformInfo = z.object({
+  defaultPricing: PricingConfig,
   platformFeePercent: z.number(),
   withdrawalFee: Kz,
   withdrawalMin: Kz,

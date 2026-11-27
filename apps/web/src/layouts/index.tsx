@@ -1,7 +1,11 @@
+import type { Me } from "@fedha/contracts";
+import { clearSession, api } from "../shared/api/client";
+import { queries } from "../shared/api/resource";
+﻿import { LayoutDashboard, ListMusic, CirclePlay, Link2, SlidersHorizontal, PanelsTopLeft, Target, Wallet, History, Users, UserRound, Receipt, TriangleAlert, LifeBuoy, ArrowUpRight, Undo2, Scale, BadgeCheck, Radio, ShieldCheck, ListFilter, Settings, KeyRound, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { LiveBadge, Logo, Talao, Wave } from "../shared/ui";
-import { PLATFORM_LABEL, queue, streamer } from "../shared/mocks/data";
+import { Link, NavLink, Outlet, useRouteLoaderData, useLocation } from "react-router-dom";
+import { Logo, Talao, Wave } from "../shared/ui";
+import { queue } from "../shared/mocks/data";
 
 /** Mensagens a subir em ciclo (página inicial e login). */
 export function CyclingTalao() {
@@ -12,11 +16,23 @@ export function CyclingTalao() {
 }
 
 type NavItem = { to: string; label: string; n?: number; end?: boolean };
+const navIcons: Record<string, LucideIcon> = {
+  "Dashboard": LayoutDashboard, "Visão geral": LayoutDashboard, "Fila": ListMusic, "Player": CirclePlay,
+  "Página pública": Link2, "Preços e filtros": SlidersHorizontal, "Widgets": PanelsTopLeft, "Metas": Target,
+  "Carteira": Wallet, "Histórico": History, "Assistentes": Users, "Conta": UserRound, "Transações": Receipt,
+  "Falhas técnicas": TriangleAlert, "Suporte": LifeBuoy, "Levantamentos": ArrowUpRight, "Reembolsos": Undo2,
+  "Reconciliação": Scale, "Verificações": BadgeCheck, "Streamers": Radio, "Antifraude": ShieldCheck,
+  "Moderação": ListFilter, "Configurações": Settings, "Papéis": KeyRound,
+};
+function NavLabel({ label }: { label: string }) {
+  const Icon = navIcons[label] ?? LayoutDashboard;
+  return <span className="nav-label"><Icon size={17} strokeWidth={1.7} aria-hidden />{label}</span>;
+}
 type NavGroup = { title?: string; items: NavItem[] };
 
 const STREAMER_NAV: NavGroup[] = [
   { items: [{ to: "/painel", label: "Dashboard", end: true }] },
-  { title: "Ao vivo", items: [{ to: "/painel/fila", label: "Fila", n: 5 }, { to: "/painel/player", label: "Player" }] },
+  { title: "Ao vivo", items: [{ to: "/painel/fila", label: "Fila" }, { to: "/painel/player", label: "Player" }] },
   { title: "Preparar", items: [
     { to: "/painel/pagina", label: "Página pública" },
     { to: "/painel/precos", label: "Preços e filtros" },
@@ -29,9 +45,9 @@ const STREAMER_NAV: NavGroup[] = [
 
 const ADMIN_NAV: NavGroup[] = [
   { items: [{ to: "/admin", label: "Visão geral", end: true }] },
-  { title: "Operações", items: [{ to: "/admin/transacoes", label: "Transações" }, { to: "/admin/falhas", label: "Falhas técnicas", n: 3 }, { to: "/admin/suporte", label: "Suporte" }] },
-  { title: "Finanças", items: [{ to: "/admin/levantamentos", label: "Levantamentos", n: 4 }, { to: "/admin/reembolsos", label: "Reembolsos" }, { to: "/admin/reconciliacao", label: "Reconciliação" }] },
-  { title: "Compliance", items: [{ to: "/admin/verificacoes", label: "Verificações", n: 7 }, { to: "/admin/streamers", label: "Streamers" }, { to: "/admin/antifraude", label: "Antifraude" }, { to: "/admin/moderacao", label: "Moderação" }] },
+  { title: "Operações", items: [{ to: "/admin/transacoes", label: "Transações" }, { to: "/admin/falhas", label: "Falhas técnicas" }, { to: "/admin/suporte", label: "Suporte" }] },
+  { title: "Finanças", items: [{ to: "/admin/levantamentos", label: "Levantamentos" }, { to: "/admin/reembolsos", label: "Reembolsos" }, { to: "/admin/reconciliacao", label: "Reconciliação" }] },
+  { title: "Compliance", items: [{ to: "/admin/verificacoes", label: "Verificações" }, { to: "/admin/streamers", label: "Streamers" }, { to: "/admin/antifraude", label: "Antifraude" }, { to: "/admin/moderacao", label: "Moderação" }] },
   { title: "Super admin", items: [{ to: "/admin/papeis", label: "Papéis" }, { to: "/admin/configuracoes", label: "Configurações" }] },
 ];
 
@@ -41,9 +57,22 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const menu = document.querySelector<HTMLElement>(".side nav a.active, .side nav a");
+    menu?.focus();
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", close); previous?.focus(); };
+  }, [open]);
   return (
-    <div className={open ? "shell open" : "shell"} onClick={(e) => { if (open && (e.target as HTMLElement).classList.contains("shell")) setOpen(false); }}>
-      <aside className="side">
+    <div className={["shell", !admin && loc.pathname.startsWith("/painel/widgets") && "widget-shell", open && "open", admin && "admin-shell"].filter(Boolean).join(" ")} onClick={(e) => { if (open && (e.target as HTMLElement).classList.contains("shell")) setOpen(false); }}>
+      {open && <button className="menu-scrim" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
+      <aside className="side" id="main-menu">
+        {open && <button className="menu-close" aria-label="Fechar menu" onClick={() => setOpen(false)}>×</button>}
         {head}
         <nav aria-label="Navegação principal">
           {nav.map((g, gi) => (
@@ -51,7 +80,7 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
               {g.title && <span className="grp-t">{g.title}</span>}
               {g.items.map((i) => (
                 <NavLink key={i.to} to={i.to} end={i.end}>
-                  <span>{i.label}</span>
+                  <NavLabel label={i.label} />
                   {i.n ? <span className="n">{i.n}</span> : null}
                 </NavLink>
               ))}
@@ -63,6 +92,9 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
       <div className="content">
         <MenuContext.Provider value={{ open: () => setOpen(true), admin }}>
           <Outlet />
+          {!admin && <nav className="mobile-tabs" aria-label="Atalhos da live">
+            {[[ "/painel","Início"],["/painel/fila","Fila"],["/painel/player","Player"],["/painel/carteira","Carteira"]].map(([to,label])=><NavLink key={to} to={to!} end>{label}</NavLink>)}
+          </nav>}
         </MenuContext.Provider>
       </div>
     </div>
@@ -87,23 +119,25 @@ export function Topbar({ title, sub, children }: { title: string; sub?: ReactNod
         <span className="mono muted hide-m" style={{ fontSize: 12 }}>Hora de Luanda · {now}</span>
       ) : (
         <div className="tb-status hide-m">
-          {streamer.live && <LiveBadge>Ao vivo · {PLATFORM_LABEL[streamer.platform]}</LiveBadge>}
-          <Link to="/painel/conta?avisos=1" className="avisos">Avisos <span>2</span></Link>
+
+          <Link to="/painel/notificacoes" className="avisos">Avisos</Link>
         </div>
       )}
     </header>
   );
 }
 
+function SignOut(){return <button className="link" style={{color:"inherit"}} onClick={async()=>{try{await api("/auth/logout",{method:"POST"})}finally{clearSession();queries.clear();location.replace("/auth/entrar")}}}>Sair</button>;}
 export function StreamerLayout() {
+  const me=useRouteLoaderData("streamer") as Me;
   return (
     <Shell
       nav={STREAMER_NAV}
       head={<Logo to="/painel" />}
       foot={
         <div className="who">
-          <span className="avatar">KG</span>
-          <div><b>{streamer.name}</b><small>{streamer.verified ? "Conta verificada" : "Por verificar"}</small></div>
+          <span className="avatar">{me.displayName.slice(0,2).toUpperCase()}</span>
+          <div><b>{me.displayName}</b><small>{me.streamer?.kycStatus==="approved" ? "Conta verificada" : "Por verificar"}</small><SignOut/></div>
         </div>
       }
     />
@@ -111,12 +145,13 @@ export function StreamerLayout() {
 }
 
 export function AdminLayout() {
+  const me=useRouteLoaderData("admin") as Me;
   return (
     <Shell
       admin
       nav={ADMIN_NAV}
       head={<Link to="/admin" className="logo"><b>Fedha</b><span>ADMIN</span></Link>}
-      foot={<div className="who" style={{ display: "block" }}><b>Marta Sebastião</b><small>Papel · Finanças</small></div>}
+      foot={<div className="who" style={{ display: "block" }}><b>{me.displayName}</b><small>{me.adminRole}</small><SignOut/></div>}
     />
   );
 }

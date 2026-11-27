@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-AO">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101913"><title>Fedha LIVE · Mensagens pagas em Kwanza</title>
+<link rel="stylesheet" href="site.css">
+<header class="top"><div class="wrap"><a href="prototipo.html" class="wordmark"><img src="marca.png" alt="">Fedha<small>LIVE</small></a><nav aria-label="Principal"><div class="page-links wide-nav"><a href="quem-somos.html">Quem somos</a><a href="widgets.html">Widgets</a><a href="taxas.html">Taxas</a><a href="ajuda.html">Ajuda</a></div><details class="mobile-nav"><summary>Menu</summary><div class="page-links"><a href="quem-somos.html">Quem somos</a><a href="widgets.html">Widgets</a><a href="taxas.html">Taxas</a><a href="ajuda.html">Ajuda</a></div></details><a class="login" href="https://web-silk-one-99.vercel.app/auth/entrar">Entrar ↗</a></nav></div></header>
+<main><section class="hero"><div class="wrap stage"><div class="copy"><h1><span>O chat</span><span>ganha</span><span>voz.</span></h1><p>Recebe mensagens pagas em Kwanza. Quem está a ver escreve ou grava. A mensagem toca na tua live.</p><a class="action" href="https://web-silk-one-99.vercel.app/auth/registo">Criar conta de streamer <span aria-hidden="true">↗</span></a></div>
+<div class="artist"><img src="criador.jpg" alt="Criador angolano a ouvir uma mensagem durante a transmissão" width="776" height="915"><aside class="sample"><div><small>Mila · alerta de exemplo</small><strong>“Um abraço para a malta de Viana!”</strong></div><button type="button" aria-label="Ouvir o alerta de exemplo de 1 000 Kz">1 000 Kz<span>▶ Ouvir</span></button></aside><p class="feedback" role="status"></p></div></div></section>
+<div class="stripe" aria-label="Texto, áudio e alertas em Kwanza"><div class="belt" aria-hidden="true"></div></div>
+<section class="broadcast" id="demonstracao" aria-label="Demonstração dos widgets"><div class="wrap broadcast-layout">
+ <div class="broadcast-copy"><h2>Recebe mensagens <em>em directo.</em></h2><p>Alguém apoia a tua live em Kwanza. O nome, o valor e a mensagem aparecem enquanto o jogo continua.</p><div class="broadcast-actions"><button class="replay" type="button"><span aria-hidden="true">↻</span> Testar alerta</button><a class="catalog-link" href="widgets.html#demonstracao">Explorar os seis widgets ↗</a></div></div>
+ <figure class="television"><div class="crt-case"><div class="crt-bezel"><div class="crt-picture"><iframe loading="lazy" title="Alerta de mensagem sobre uma cena de corrida" src="overlay.html?w=1&amp;demo=1&amp;dest=youtube&amp;vol=0"></iframe></div></div><div class="crt-chin" aria-hidden="true"><b>Fedha <i>LIVE</i></b><span class="vents"></span><span class="power"></span></div></div><figcaption>Demonstração do overlay · sem som</figcaption></figure>
+ </div></section><section class="chapter" id="taxa"><div class="wrap chap-grid"><h2>Da mensagem<br>à tua carteira.</h2><div class="explain"><p>O espectador abre o teu link, escolhe texto ou voz e confirma o valor por Multicaixa Express ou Referência Multicaixa.</p><div class="cash"><span>Tu recebes, neste exemplo</span><strong>900 Kz</strong></div><p>Dos 1 000 Kz da mensagem da Mila, 100 Kz correspondem à comissão.</p><a href="https://web-silk-one-99.vercel.app/kiami">Experimentar como espectador ↗</a></div></div></section>
+<section class="integration" id="canal"><div class="wrap chap-grid"><h2>Onde fazes<br>a tua live?</h2><div><details open><summary>OBS e Streamlabs</summary><p>Cola o link do alerta numa fonte de navegador. A imagem e a voz entram juntas na tua transmissão.</p></details><details><summary>TikTok LIVE Studio</summary><p>Adiciona o link do overlay como fonte de link.</p></details><details><summary>Telemóvel</summary><p>No PRISM ou CameraFi Live, usa uma fonte web. Se transmites pela app nativa, abre o Player num segundo aparelho para ouvir os alertas.</p></details></div></div></section></main>
+<footer class="credits wrap"><span>Fedha LIVE · Luanda</span><div class="page-links"><a href="quem-somos.html">Quem somos</a><a href="widgets.html">Widgets</a><a href="taxas.html">Taxas</a><a href="ajuda.html">Ajuda</a><a href="https://web-silk-one-99.vercel.app/pedido">Consultar pedido ↗</a></div></footer>
+<script>
+const belt=document.querySelector('.belt');
+const words=['Texto','Voz','Kwanza','Ao vivo'];
+for(let i=0;i<2;i++){const group=document.createElement('div');for(const word of [...words,...words]){const symbol=document.createElement('img');symbol.src='marca.png';symbol.alt='';group.append(symbol,document.createTextNode(word));}belt.append(group);}
+const alertCard=document.querySelector('.sample'),button=alertCard.querySelector('button'),state=button.querySelector('span'),feedback=document.querySelector('.feedback');
+let voice=null;
+function reset(message){voice=null;state.textContent='▶ Ouvir';button.setAttribute('aria-label','Ouvir o alerta de exemplo de 1 000 Kz');feedback.textContent=message;}
+button.onclick=()=>{if(voice){voice.onend=voice.onerror=null;window.speechSynthesis.cancel();reset('');return;}
+alertCard.classList.remove('hit');void alertCard.offsetWidth;alertCard.classList.add('hit');
+if(!('speechSynthesis' in window)){reset('Leitura indisponível neste navegador.');return;}
+voice=new SpeechSynthesisUtterance('Um abraço para a malta de Viana!');voice.lang='pt-PT';
+voice.onend=()=>reset('');voice.onerror=()=>reset('Leitura indisponível neste dispositivo.');
+state.textContent='■ Parar';button.setAttribute('aria-label','Parar leitura do alerta');feedback.textContent='';window.speechSynthesis.speak(voice);};
+window.addEventListener('pagehide',()=>{if(voice)window.speechSynthesis.cancel()});
+</script><script src="showcase.js"></script></html>

@@ -17,6 +17,7 @@ export default function Dashboard() {
         <Link className="btn hide-m" to="/painel/player">Abrir Player</Link>
       </Topbar>
       <div className="page">
+        <section className="live-readiness" aria-label="Preparação da live"><div><span className="eyebrow">Preparar a transmissão</span><h2>A tua live está pronta?</h2><p className="muted">Confirma a ligação do overlay e faz um teste de som antes de partilhares o teu link.</p></div><div className="row" style={{ gap: 10, flexWrap: "wrap" }}><Link className="btn verde" to="/painel/widgets">Configurar e testar</Link><Link className="btn" to="/painel/fila">Acompanhar fila →</Link></div></section>
         <div className="grid g4">
           <Stat label="Hoje" value={38500} sub={`21 mensagens · líquido ${kz(34650)}`} />
           <Stat label="Esta semana" value={186000} sub="+12% que a anterior" />
@@ -45,9 +46,7 @@ export default function Dashboard() {
             <div className="card pad-l">
               <div className="row between"><h2>Meta ativa</h2><Link to="/painel/metas">Ver metas</Link></div>
               <p style={{ marginTop: 10 }}>{goal.title}</p>
-              <div className="meter" style={{ marginTop: 12, height: 22 }}>
-                {Array.from({ length: 36 }, (_, i) => <i key={i} className={i < (pct / 100) * 36 ? "on" : ""} style={{ height: `${40 + ((i * 41) % 60)}%` }} />)}
-              </div>
+              <progress className="goal-progress" style={{ marginTop: 12 }} value={goal.current} max={goal.target} aria-label={goal.title} />
               <div className="row between mono" style={{ marginTop: 10, fontSize: 13 }}><span>{kz(goal.current, false)} / {kz(goal.target)}</span><span className="muted">{pct}%</span></div>
             </div>
             <div className="card pad-l">

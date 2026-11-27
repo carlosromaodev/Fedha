@@ -31,7 +31,7 @@ export type Platform = z.infer<typeof Platform>;
 export const Device = z.enum(["pc", "telemovel"]);
 export type Device = z.infer<typeof Device>;
 
-export const PaymentMethod = z.enum(["mcx", "reference", "unitel_money", "afrimoney", "card"]);
+export const PaymentMethod = z.enum(["mcx", "kwik", "reference", "unitel_money", "afrimoney", "card"]);
 export type PaymentMethod = z.infer<typeof PaymentMethod>;
 
 export const Page = z.object({
