@@ -170,6 +170,11 @@ it("sandbox-only staging requires explicit guarded settings and rejects normal p
     MUTH_OIDC_REDIRECT_URI: "https://app.fedha.live/v1/auth/muth/callback", MUTH_OIDC_RETURN_URL: "https://app.fedha.live/auth/muth/complete",
   };
   expect(loadEnv(env).MUTH_OIDC_SANDBOX_ONLY).toBe(true);
+  const relay= {...env,STAGING_SMS_RELAY_ENABLED:"true",SMS_HTTP_URL:"http://sms-relay:8080/v1/send",SMS_HTTP_TOKEN:"x".repeat(48)};
+  expect(loadEnv(relay).STAGING_SMS_RELAY_ENABLED).toBe(true);
+  expect(()=>loadEnv({...relay,SMS_HTTP_TOKEN:"short"})).toThrow();
+  expect(()=>loadEnv({...relay,MUTH_OIDC_SANDBOX_ONLY:"false"})).toThrow();
+  expect(()=>loadEnv({...relay,SMS_HTTP_URL:"https://external.example.test"})).toThrow();
   for (const extra of [{DEPLOYMENT_ENV:"production"},{FREE_LAUNCH:"false"},{MUTH_OIDC_CLIENT_ID:"wrong"},{DATABASE_URL:"postgresql://fedha:test@other/fedha"},{DEV_EXPOSE_OTP:"true"},{SMS_HTTP_URL:"https://real-provider.example.test"}]) {
     expect(() => loadEnv({...env,...extra})).toThrow();
   }

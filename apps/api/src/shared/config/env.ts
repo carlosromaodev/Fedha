@@ -36,6 +36,7 @@ const Env = z.object({
   MUTH_OIDC_ENABLED: bool.default(false),
   DEPLOYMENT_ENV: z.enum(["production", "staging"]).default("production"),
   MUTH_OIDC_SANDBOX_ONLY: bool.default(false),
+  STAGING_SMS_RELAY_ENABLED: bool.default(false),
   MUTH_OIDC_ISSUER: z.literal("https://muth.africa").default("https://muth.africa"),
   MUTH_OIDC_CLIENT_ID: z.string().min(1).optional(),
   MUTH_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
@@ -103,6 +104,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   // Normal production retains the original reject-sandbox behaviour.
   if (env.MUTH_OIDC_SANDBOX_ONLY) {
     const db = new URL(env.DATABASE_URL ?? "invalid:");
+    const smsAllowed = env.STAGING_SMS_RELAY_ENABLED
+      ? env.SMS_PROVIDER === "http" && env.SMS_HTTP_URL === "http://sms-relay:8080/v1/send" && !!env.SMS_HTTP_TOKEN && env.SMS_HTTP_TOKEN.length >= 32
+      : env.SMS_PROVIDER === "http" && env.SMS_HTTP_URL === "http://127.0.0.1:9/disabled";
     if (env.DEPLOYMENT_ENV !== "staging" || env.NODE_ENV !== "production" || !env.FREE_LAUNCH ||
         !env.MUTH_OIDC_ENABLED || env.SEED_DEMO || env.DEV_EXPOSE_OTP ||
         env.MUTH_OIDC_CLIENT_ID !== "app-16dc38e4cdbda328" ||
@@ -110,11 +114,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         env.MUTH_OIDC_REDIRECT_URI !== "https://app.fedha.live/v1/auth/muth/callback" ||
         env.MUTH_OIDC_RETURN_URL !== "https://app.fedha.live/auth/muth/complete" ||
         db.hostname !== "db" || db.pathname !== "/fedha" || db.username !== "fedha" ||
-        env.SMS_PROVIDER !== "http" || env.SMS_HTTP_URL !== "http://127.0.0.1:9/disabled" ||
+        !smsAllowed ||
         env.EMAIL_PROVIDER !== "console" || env.WHATSAPP_PROVIDER !== "console") {
       throw new Error("MUTH TESTES exige staging privado, gratuito, DB exclusiva e comunicação externa desactivada.");
     }
   }
+  if (env.STAGING_SMS_RELAY_ENABLED && !env.MUTH_OIDC_SANDBOX_ONLY) throw new Error("SMS relay só permitido no sandbox privado.");
   if (env.MUTH_OIDC_ENABLED) {
     if (!env.MUTH_OIDC_CLIENT_ID || !env.MUTH_OIDC_CLIENT_SECRET || !env.MUTH_OIDC_REDIRECT_URI || !env.MUTH_OIDC_RETURN_URL) throw new Error("Configura o cliente, segredo, callback e retorno HTTPS do MUTH.");
     if (/^0+$/.test(env.ENCRYPTION_KEY) && env.NODE_ENV !== "test") throw new Error("Define ENCRYPTION_KEY para os pedidos MUTH.");
