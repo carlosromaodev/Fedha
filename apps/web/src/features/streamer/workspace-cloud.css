@@ -69,3 +69,7 @@
 @media(max-width:640px){.cloud-workspace .cloud-widget-grid{grid-template-columns:1fr}.cloud-workspace .cloud-widget-actions{flex-wrap:wrap}.cloud-workspace .cloud-widget-card .cloud-section-head{flex-wrap:wrap}.cloud-workspace .cloud-notification .action-form{min-width:0;max-width:120px}.cloud-workspace .cloud-notification .action-form button{height:auto;white-space:normal;padding:8px;line-height:1.2}}
 .cloud-workspace .cloud-queue-content .talao .texto{white-space:normal;overflow:visible;text-overflow:clip;display:block;overflow-wrap:anywhere}
 .cloud-workspace .queue-hero .wave.still i{height:3px!important}
+.cloud-workspace button.cloud-quick-card[data-selected=true]{border-color:var(--cloud-green);background:#e3efe8;color:var(--cloud-green)}
+.cloud-workspace .cloud-guide-steps{padding:0;list-style:none;display:grid;counter-reset:cloud-step;gap:13px}
+.cloud-workspace .cloud-guide-steps li{counter-increment:cloud-step;display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5}
+.cloud-workspace .cloud-guide-steps li::before{content:counter(cloud-step);width:29px;height:29px;flex:none;display:grid;place-items:center;font:12px var(--mono);background:var(--cloud-green);color:var(--cloud-lime);border-radius:50%}

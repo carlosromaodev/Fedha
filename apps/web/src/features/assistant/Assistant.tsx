@@ -87,7 +87,7 @@ export default function Assistant() {
                 >
                   {(q) => (
                     <>
-                      <div className="assistant-live"><span className="eyebrow">A TOCAR AGORA</span><h2>{q.nowPlaying?.text??(q.nowPlaying?"Mensagem de voz":"À espera da próxima mensagem")}</h2>{q.nowPlaying&&<p>{q.nowPlaying.donorName}</p>}<Wave n={30} still={!q.nowPlaying}/></div><h2>{q.queued.length} na fila</h2>
+                      <div className="assistant-live"><span className="eyebrow">A TOCAR AGORA</span><h2>{q.nowPlaying?.text??(q.nowPlaying?"Mensagem de voz":"À espera da próxima mensagem")}</h2>{q.nowPlaying&&<p>{q.nowPlaying.donorName}</p>}<Wave n={30} still={!q.nowPlaying}/></div><div className="assistant-controls"><Submit title="Guardar volume" run={f=>change("/assistant/streamers/"+selected+"/volume",{volume:Number(f.get("volume"))},"PUT")}><label>Volume · {q.volume}%<input name="volume" type="range" min="0" max="100" defaultValue={q.volume} key={q.volume}/></label></Submit><Submit title="Testar som" run={async()=>{const r=await change<{sent:boolean}>("/assistant/streamers/"+selected+"/test-sound");if(!r.sent)throw Error("Nenhuma saída ligada.");}}/></div><h2>{q.queued.length} na fila</h2>
                       {q.queued.map((x) => (
                         <Talao
                           key={x.id}

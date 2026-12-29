@@ -641,30 +641,16 @@ export function PlayerSetup() {
 }
 
 export function WidgetHelp() {
-  return (
-    <Panel title="O alerta não aparece">
-      <section className="card">
-        <h2>Confirma a fonte de navegador</h2>
-        <p>
-          Abre o URL do W1 como fonte de navegador no OBS ou no LIVE Studio e
-          mantém a cena activa.
-        </p>
-        <Data<WidgetSummary[]> path="/widgets" interval={5000}>
-          {(items) => (
-            <p>
-              {items.find((w) => w.id === "w1")?.openCount ?? 0} fontes de
-              alerta ligadas.
-            </p>
-          )}
-        </Data>
-        <Submit
-          title="Enviar alerta de teste"
-          run={async () => { const r=await change<{sent:boolean}>("/widgets/test"); if(!r.sent) throw Error("Nenhuma saída ligada para receber o alerta."); }}
-        />
-        <Link to="/painel/widgets">Voltar aos widgets</Link>
-      </section>
-    </Panel>
-  );
+ const programs=[
+ ["OBS e Streamlabs","Fonte de navegador","Adiciona uma fonte de navegador e cola o link privado do widget."],
+ ["TikTok LIVE Studio","Fonte de link","Adiciona o link do alerta como fonte de ligação e mantém a cena ativa."],
+ ["PRISM e CameraFi","Uma camada","Usa o widget combinado quando o programa aceita apenas uma camada web."],
+ ["Só o telemóvel","Player","Abre o Player num dispositivo ligado a uma coluna e ativa o som."]
+ ];
+ const [selected,setSelected]=useState(0);
+ return <Panel title="Guias de ligação" sub="Escolhe o programa que usas e testa o som antes da live.">
+  <div className="cloud-dashboard-grid"><section className="cloud-list-card"><SectionHead title="O teu programa" meta="CONFIGURAR TRANSMISSÃO"/>{programs.map(([name,detail],i)=><button className="cloud-quick-card" key={name} data-selected={selected===i} type="button" onClick={()=>setSelected(i)}><span className="cloud-tool-icon">{i===3?<Headphones/>:<Radio/>}</span><div><b>{name}</b><small>{detail}</small></div>{selected===i&&<CheckCircle2 size={18}/>}</button>)}</section><section className="cloud-list-card"><SectionHead title={programs[selected]![0]!} meta="PASSO A PASSO"/><ol className="cloud-guide-steps"><li>{programs[selected]![2]}</li><li>{selected===3?"Confirma que o áudio do dispositivo está ativo.":"Confirma que a fonte está visível e a cena ativa."}</li><li>Envia um alerta de teste para confirmar a ligação.</li></ol><Data<WidgetSummary[]> path="/widgets" interval={5000}>{items=><p className="hint">{items.find(w=>w.id==="w1")?.openCount??0} fontes de alerta ligadas.</p>}</Data><Submit title="Enviar alerta de teste" run={async()=>{const r=await change<{sent:boolean}>("/widgets/test");if(!r.sent)throw Error("Nenhuma saída ligada para receber o alerta.");}}/><Link to={selected===3?"/painel/player":"/painel/widgets"} className="btn verde">Abrir {selected===3?"Player":"widgets"} <ArrowUpRight size={16}/></Link></section></div>
+ </Panel>;
 }
 
 export function Conversation({ path }: { path: string }) {
