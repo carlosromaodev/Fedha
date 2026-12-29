@@ -55,3 +55,14 @@
 .muth-auth-button > span { display:grid;gap:3px;flex:1;min-width:0; }
 .muth-auth-button small { color:var(--tinta-2);font-size:11px;font-weight:400; }
 .muth-auth [role="alert"] { color:var(--erro);font-size:13px; }
+
+@media(max-width:820px){
+ .shell .mobile-tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:500;min-width:0;transition:background .18s,color .18s;border-radius:13px;padding:7px 4px;line-height:1.2}
+ .shell .mobile-tabs a.active{color:var(--verde);background:var(--verde-claro)}
+ .shell .mobile-tabs a svg{flex:none}
+ .shell .mbar{gap:8px}
+ .shell .mbar-back,.shell .mbar-alert{width:32px;height:32px;display:grid;place-items:center;border:1px solid #ffffff2b;border-radius:50%;color:inherit;flex:none;text-decoration:none}
+ .shell .mbar .live{font-size:9px;white-space:nowrap}
+ .shell .mbar b{font-size:clamp(14px,4vw,19px)}
+ .shell .mbar .mburger{flex:none}
+}

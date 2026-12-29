@@ -1,7 +1,7 @@
 import type { Me, StreamerProfile, PlatformInfo } from "@fedha/contracts";
 import { clearSession, api } from "../shared/api/client";
 import { queries, useResource } from "../shared/api/resource";
-﻿import { LayoutDashboard, ListMusic, CirclePlay, Link2, SlidersHorizontal, PanelsTopLeft, Target, Wallet, History, Users, UserRound, Receipt, TriangleAlert, LifeBuoy, ArrowUpRight, Undo2, Scale, BadgeCheck, Radio, ShieldCheck, ListFilter, Settings, KeyRound, type LucideIcon } from "lucide-react";
+﻿import { ArrowLeft, Bell, LayoutDashboard, ListMusic, CirclePlay, Link2, SlidersHorizontal, PanelsTopLeft, Target, Wallet, History, Users, UserRound, Receipt, TriangleAlert, LifeBuoy, ArrowUpRight, Undo2, Scale, BadgeCheck, Radio, ShieldCheck, ListFilter, Settings, KeyRound, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useRouteLoaderData, useLocation, Navigate } from "react-router-dom";
 import { Logo, Talao, Wave, LiveBadge } from "../shared/ui";
@@ -17,7 +17,7 @@ export function CyclingTalao() {
 
 type NavItem = { to: string; label: string; n?: number; end?: boolean };
 const navIcons: Record<string, LucideIcon> = {
-  "Dashboard": LayoutDashboard, "Visão geral": LayoutDashboard, "Fila": ListMusic, "Player": CirclePlay,
+  "Início": LayoutDashboard, "Mensagens e filtros":SlidersHorizontal, "Dashboard": LayoutDashboard, "Visão geral": LayoutDashboard, "Fila": ListMusic, "Player": CirclePlay,
   "Página pública": Link2, "Preços e filtros": SlidersHorizontal, "Widgets": PanelsTopLeft, "Metas": Target,
   "Carteira": Wallet, "Histórico": History, "Assistentes": Users, "Conta": UserRound, "Transações": Receipt,
   "Falhas técnicas": TriangleAlert, "Suporte": LifeBuoy, "Levantamentos": ArrowUpRight, "Reembolsos": Undo2,
@@ -98,7 +98,7 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
         <MenuContext.Provider value={{ open: () => setOpen(true), admin }}>
           <Outlet />
           {!admin && <nav className="mobile-tabs" aria-label="Atalhos da live">
-            {[[ "/painel","Início"],["/painel/fila","Fila"],["/painel/player","Player"],[free?"/painel/widgets":"/painel/carteira",free?"Widgets":"Carteira"]].map(([to,label])=><NavLink key={to} to={to!} end>{label}</NavLink>)}
+            {[[ "/painel","Início"],["/painel/fila","Fila"],["/painel/player","Player"],[free?"/painel/widgets":"/painel/carteira",free?"Widgets":"Carteira"]].map(([to,label])=>{const Icon=navIcons[label!]??LayoutDashboard;return <NavLink key={to} to={to!} end><Icon size={19} strokeWidth={1.8}/><span>{label}</span></NavLink>})}
           </nav>}
         </MenuContext.Provider>
       </div>
@@ -113,13 +113,17 @@ function StreamerOutputBadge(){
 }
 export function Topbar({ title, sub, mtitle, mActions = true, children }: { title: string; sub?: ReactNode; mtitle?: string; mActions?: boolean; children?: ReactNode }) {
   const { open, admin } = useContext(MenuContext);
+  const {pathname}=useLocation();
+  const isHome=pathname==="/painel"||pathname==="/admin";
   const now = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Luanda" });
   return (
     <>
     {/* Telemóvel: barra verde com o título, "Ao vivo" e o menu à direita (design mobile 08/23). */}
     <header className="mbar">
+      {!isHome&&<Link to={admin?"/admin":"/painel"} className="mbar-back" aria-label="Voltar ao início"><ArrowLeft size={19}/></Link>}
       <b>{mtitle ?? title}</b>
       {!admin && <StreamerOutputBadge />}
+      {!admin&&<Link className="mbar-alert" to="/painel/notificacoes" aria-label="Avisos"><Bell size={19}/></Link>}
       <button className="mburger" aria-label="Abrir menu" onClick={open}>
         <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden><path d="M0 1h20M4 7h16M8 13h12" stroke="currentColor" strokeWidth="2" /></svg>
       </button>

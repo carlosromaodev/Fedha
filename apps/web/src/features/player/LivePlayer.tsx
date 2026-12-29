@@ -3,8 +3,9 @@ import { useParams } from "react-router-dom";
 import { Volume2 } from "lucide-react";
 import type { AlertEvent, OverlayBootstrap } from "@fedha/contracts";
 
+import "./player-cloud.css";
 import { useResource, Feedback } from "../../shared/api/resource";
-import { Logo, RouteButton } from "../../shared/ui";
+import { Logo, RouteButton, Wave } from "../../shared/ui";
 
 export default function LivePlayer() {
   const { token } = useParams();
@@ -12,6 +13,7 @@ export default function LivePlayer() {
     "/overlay/" + encodeURIComponent(token!),
   );
   const speaker = useRef<HTMLAudioElement>(null);
+  const [active,setActive]=useState<AlertEvent|null>(null);
   const [enabled, setEnabled] = useState(false),
     [msg, setMsg] = useState("Liga a coluna e activa o som.");
   const wsUrl=bootstrap.data?.wsUrl;
@@ -42,15 +44,16 @@ export default function LivePlayer() {
         }
         if (type !== "alert") return;
         const a = data as AlertEvent;
+        setActive(a);
         audio.onended = () => {
           send("ack", { id: a.id, playedAt: new Date().toISOString() });
-          setMsg("À espera da próxima mensagem");
+          setActive(null);setMsg("À espera da próxima mensagem");
         };
         const fail = (reason: string) => {
           audio.onended = null;
           audio.onerror = null;
           send("error", { id: a.id, reason });
-          setMsg("Falha ao reproduzir a mensagem.");
+          setActive(null);setMsg("Falha ao reproduzir a mensagem.");
         };
         audio.onerror = () => fail("load_failed");
         audio.src = a.audioUrl;
@@ -85,10 +88,10 @@ export default function LivePlayer() {
   }, [enabled, bootstrap.data?.kind, wsUrl]);
   return (
     <main className="player">
-      <Logo />
-      <section className="stack" style={{flex:1,justifyContent:"center",gap:16}}>
-        <Volume2 />
-        <h1>{enabled ? "Player da live" : "Ativa o som para as mensagens tocarem"}</h1>
+      <header className="player-cloud-head"><Logo/><span className="eyebrow">PLAYER · LIVE</span></header>
+      <section className="player-cloud-body">
+        <span className="player-cloud-symbol"><Volume2 size={38}/></span>
+        <h1>{enabled?active?active.donorName:"Player da live":"Ativar som"}</h1>{active&&<p className="player-cloud-message">{active.text??"Mensagem de voz"}</p>}<Wave n={36} still={!active}/>
         <Feedback error={bootstrap.error} pending={bootstrap.isPending} />
         <audio ref={speaker} />
         {bootstrap.data?.kind === "player" && (
@@ -102,6 +105,7 @@ export default function LivePlayer() {
                     "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
                   void audio.play().catch(() => {});
                 }
+                if(enabled)setActive(null);
                 setEnabled(!enabled);
               }}
             >
