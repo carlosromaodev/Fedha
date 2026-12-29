@@ -1,0 +1,13 @@
+.brand-site section[id] { scroll-margin-top: 90px; }
+.brand-site .presentation-disabled { cursor: default; }
+.brand-site .presentation-disabled.surface-23:hover,
+.brand-site .presentation-disabled.surface-47:hover { background: #c9f25c; }
+.brand-site .presentation-disabled.surface-258:hover { background: #10201a; }
+.brand-site .presentation-notice {
+  font: 400 13px/1.6 var(--font);
+  color: #cfe3da;
+  margin-top: 16px;
+  max-width: 420px;
+}
+.brand-site .presentation-disclaimer { text-align: center; line-height: 1.6; }
+.brand-site .surface-35:has(.presentation-disabled) { grid-template-columns: 1fr; }
