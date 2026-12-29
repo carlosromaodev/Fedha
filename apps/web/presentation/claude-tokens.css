@@ -1,0 +1,175 @@
+/* Fedha Live · tokens v1.1.0
+   Gerado a partir de tokens.json. Não editar à mão.
+   Regra: os ecrãs usam as variáveis semânticas (--cor-*). As de base só entram em peças de marca. */
+
+:root {
+  /* Base · cor */
+  --verde: #0e5640;
+  --verde-fundo: #08382a;
+  --verde-2: #13684c;
+  --verde-claro: #e3efe8;
+  --sinal: #c9f25c;
+  --sinal-suave: #eef7d8;
+  --noite-0: #050c09;
+  --noite-1: #0a1f17;
+  --noite-2: #12291f;
+  --noite-3: #1a3328;
+  --noite-4: #1e3f31;
+  --noite-5: #2a3a33;
+  --noite-6: #446355;
+  --nevoa: #cfe3da;
+  --nevoa-2: #8fa39a;
+  --tinta: #10201a;
+  --tinta-2: #3b5248;
+  --tinta-3: #56695f;
+  --papel: #f4f6f2;
+  --papel-2: #e6ebe6;
+  --linha: #dde5df;
+  --linha-forte: #c9d2cc;
+  --branco: #ffffff;
+  --erro: #b23a28;
+  --erro-claro: #ff8a75;
+  --erro-fundo: #4a1f18;
+  --erro-fundo-claro: #fbedea;
+  --erro-etiqueta: #ffb4a6;
+  --pendente: #f5d58a;
+  --pendente-fundo: #4a3a14;
+  --pendente-escuro: #6b4a12;
+  --pendente-fundo-claro: #fbf3e4;
+  --confirmado: #b9f08c;
+  --confirmado-fundo: #1f4a2e;
+  --verde-claro-2: #6fa893;
+  --ao-vivo: #d42a1e;
+
+  /* Letra */
+  --sans: "Sora", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --letra-etiqueta: 0.6875rem;  /* 11px */
+  --letra-legenda: 0.75rem;  /* 12px */
+  --letra-apoio: 0.8125rem;  /* 13px */
+  --letra-denso: 0.875rem;  /* 14px */
+  --letra-corpo: 0.9375rem;  /* 15px */
+  --letra-destaque: 1rem;  /* 16px */
+  --letra-titulo-4: 1.125rem;  /* 18px */
+  --letra-titulo-3: 1.375rem;  /* 22px */
+  --letra-titulo-2: 1.75rem;  /* 28px */
+  --letra-titulo-1: 2.25rem;  /* 36px */
+  --letra-display-3: 2.75rem;  /* 44px */
+  --letra-display-2: 3.5rem;  /* 56px */
+  --letra-display-1: clamp(48px, 7vw, 104px);
+
+  /* Espaço · base 2 até 12, base 4 a partir daí */
+  --e-2: 2px;
+  --e-4: 4px;
+  --e-6: 6px;
+  --e-8: 8px;
+  --e-10: 10px;
+  --e-12: 12px;
+  --e-16: 16px;
+  --e-20: 20px;
+  --e-24: 24px;
+  --e-32: 32px;
+  --e-40: 40px;
+  --e-56: 56px;
+  --e-80: 80px;
+  --e-120: 120px;
+
+  /* Raio */
+  --raio-1: 4px;
+  --raio-2: 8px;
+  --raio-3: 12px;
+  --raio-4: 18px;
+  --raio-5: 24px;
+  --raio-6: 32px;
+  --raio-pill: 999px;
+
+  /* Movimento */
+  --tempo-rapido: 120ms;
+  --tempo-base: 220ms;
+  --tempo-lento: 450ms;
+  --tempo-cena: 900ms;
+  --curva-saida: cubic-bezier(.2,.8,.2,1);
+  --curva-mola: cubic-bezier(.3,1.4,.5,1);
+  --curva-rota: cubic-bezier(.45,0,.3,1);
+
+  /* Sombra */
+  --sombra-1: 0 1px 2px rgba(16,32,26,.06);
+  --sombra-2: 0 6px 14px rgba(0,0,0,.25);
+  --sombra-3: 0 24px 50px rgba(0,0,0,.35);
+  --sombra-4: 0 40px 80px rgba(0,0,0,.5);
+}
+
+/* Semântica · tema Noite */
+:root,
+[data-tema="noite"] {
+  --cor-fundo: var(--noite-1);
+  --cor-fundo-recuado: var(--noite-0);
+  --cor-superficie: var(--noite-2);
+  --cor-superficie-2: var(--noite-3);
+  --cor-linha: var(--noite-4);
+  --cor-linha-campo: var(--noite-6);
+  --cor-texto: var(--branco);
+  --cor-texto-2: var(--nevoa);
+  --cor-texto-3: var(--nevoa-2);
+  --cor-acao: var(--sinal);
+  --cor-sobre-acao: var(--tinta);
+  --cor-acento: var(--sinal);
+  --cor-foco: var(--sinal);
+  --cor-ok: var(--confirmado);
+  --cor-ok-fundo: var(--confirmado-fundo);
+  --cor-pendente: var(--pendente);
+  --cor-pendente-fundo: var(--pendente-fundo);
+  --cor-erro: var(--erro-claro);
+  --cor-erro-fundo: var(--erro-fundo);
+  --cor-erro-etiqueta: var(--erro-etiqueta);
+}
+
+/* Semântica · tema Papel */
+[data-tema="papel"] {
+  --cor-fundo: var(--papel);
+  --cor-fundo-recuado: var(--papel-2);
+  --cor-superficie: var(--branco);
+  --cor-superficie-2: var(--papel-2);
+  --cor-linha: var(--linha);
+  --cor-linha-campo: var(--linha-forte);
+  --cor-texto: var(--tinta);
+  --cor-texto-2: var(--tinta-2);
+  --cor-texto-3: var(--tinta-3);
+  --cor-acao: var(--verde);
+  --cor-sobre-acao: var(--branco);
+  --cor-acento: var(--verde);
+  --cor-foco: var(--verde);
+  --cor-ok: var(--verde);
+  --cor-ok-fundo: var(--verde-claro);
+  --cor-pendente: var(--pendente-escuro);
+  --cor-pendente-fundo: var(--pendente-fundo-claro);
+  --cor-erro: var(--erro);
+  --cor-erro-fundo: var(--erro-fundo-claro);
+  --cor-erro-etiqueta: var(--erro);
+}
+
+/* Semântica · zona Verde. Usa-se dentro do tema Noite, nas telas de marca */
+[data-tema="verde"] {
+  --cor-fundo: var(--verde);
+  --cor-fundo-recuado: var(--verde-fundo);
+  --cor-superficie: var(--verde-fundo);
+  --cor-superficie-2: var(--verde-2);
+  --cor-linha: var(--verde-2);
+  --cor-linha-campo: var(--verde-claro-2);
+  --cor-texto-3: var(--nevoa);
+}
+
+/* Compatibilidade: nomes que o código já usava. Remover quando shared/ui estiver migrado. */
+:root {
+  --font: var(--sans);
+  --r-s: var(--raio-1); --r-m: var(--raio-3); --r-l: var(--raio-5); --r-pill: var(--raio-pill);
+  --sombra: var(--sombra-1);
+  --ok: var(--verde); --ok-bg: var(--verde-claro);
+  --pend: var(--pendente-escuro); --pend-bg: var(--pendente-fundo-claro);
+  --erro-bg: var(--erro-fundo-claro);
+  --verde-medio: #a9d1bf;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --tempo-rapido: 1ms; --tempo-base: 1ms; --tempo-lento: 1ms; --tempo-cena: 1ms; }
+}

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node build-widget.mjs",
     "preview": "vite preview",
-    "build:presentation": "vite build --config presentation/vite.config.ts && node presentation/build-demo.mjs"
+    "build:presentation": "vite build --config presentation/vite.config.ts"
   },
   "dependencies": {
     "@fedha/contracts": "workspace:*",
