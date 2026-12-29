@@ -16,7 +16,7 @@ export async function webhookRoutes(app: FastifyInstance, ctx: Ctx) {
 
   // Só desenvolvimento: simula a aprovação ou recusa no banco.
   app.post("/v1/sandbox/payments/:id/:action", async (req) => {
-    if (ctx.env.NODE_ENV === "production") throw forbidden("Indisponível em produção.");
+    if (ctx.env.FREE_LAUNCH || ctx.env.NODE_ENV === "production") throw forbidden("Indisponível em produção.");
     const { id, action } = req.params as { id: string; action: string };
     if (action !== "confirm" && action !== "decline") throw notFound("Ação");
     const ok = await ctx.gateways.sandbox.settleByPaymentId(id, action === "confirm" ? "confirmed" : "declined");

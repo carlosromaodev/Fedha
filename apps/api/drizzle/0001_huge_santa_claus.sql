@@ -1,0 +1,1 @@
+ALTER TABLE "goals" ADD COLUMN "unit" text DEFAULT 'kz' NOT NULL;

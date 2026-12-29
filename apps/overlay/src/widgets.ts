@@ -117,8 +117,8 @@ export function renderGoal(host: HTMLElement, s: OverlayState, cfg: OverlayConfi
   host.dataset.pct = String(pct);
   const bars = Array.from({ length: 34 }, (_, i) => `<i class="${i < (pct / 100) * 34 ? "on" : ""}" style="--h:${40 + ((i * 41) % 60)}%"></i>`).join("");
   host.innerHTML = cfg.scenario === "c1"
-    ? `<div class="w2 wide th-${cfg.theme}${done ? " done" : ""}"><b>${esc(g.title)}</b><span class="track"><i style="width:${pct}%"></i></span><span class="m">${kz(g.current)} / ${kz(g.target)} Kz</span><span class="pct">${pct}%</span></div>`
-    : `<div class="w2 card th-${cfg.theme}${done ? " done" : ""}"><div class="top"><small>Meta</small><span class="pct">${pct}%</span></div><b>${esc(g.title)}</b><div class="m"><span class="big">${kz(g.current)}</span> / ${kz(g.target)} Kz</div><div class="bars">${bars}</div></div>`;
+    ? `<div class="w2 wide th-${cfg.theme}${done ? " done" : ""}"><b>${esc(g.title)}</b><span class="track"><i style="width:${pct}%"></i></span><span class="m">${kz(g.current)} / ${kz(g.target)} ${s.freeLaunch?"mensagens":"Kz"}</span><span class="pct">${pct}%</span></div>`
+    : `<div class="w2 card th-${cfg.theme}${done ? " done" : ""}"><div class="top"><small>Meta</small><span class="pct">${pct}%</span></div><b>${esc(g.title)}</b><div class="m"><span class="big">${kz(g.current)}</span> / ${kz(g.target)} ${s.freeLaunch?"mensagens":"Kz"}</div><div class="bars">${bars}</div></div>`;
   if (pct > prev && !cfg.reduceMotion) host.firstElementChild?.classList.add("bump");
   if (done && prev < 100 && !cfg.reduceMotion) host.firstElementChild?.classList.add("celebrate");
 }
@@ -132,7 +132,7 @@ export function renderRanking(host: HTMLElement, s: OverlayState, cfg: OverlayCo
   const newLeader = host.dataset.leader && host.dataset.leader !== leader;
   host.dataset.leader = leader;
   host.innerHTML = `<div class="w3 th-${cfg.theme}${newLeader && !cfg.reduceMotion ? " swap" : ""}"><small>Top ${n} · esta live</small>${rows
-    .map((r, i) => `<div class="r${i === 0 ? " first" : ""}"><span class="i">${i + 1}</span><span class="n">${esc(r.name)}</span><span class="v">${kz(r.kz)} Kz</span></div>`)
+    .map((r, i) => `<div class="r${i === 0 ? " first" : ""}"><span class="i">${i + 1}</span><span class="n">${esc(r.name)}</span><span class="v">${s.freeLaunch?(r.count??0)+" msg":kz(r.kz)+" Kz"}</span></div>`)
     .join("")}</div>`;
 }
 
@@ -142,10 +142,10 @@ export function renderLatest(host: HTMLElement, s: OverlayState, cfg: OverlayCon
   if (cfg.scenario === "c1") {
     host.innerHTML = `<div class="w4 list th-${cfg.theme}">${s.latest
       .slice(0, 5)
-      .map((m, i) => `<div class="row${i === 0 && !cfg.reduceMotion ? " fresh" : ""}"><div class="t"><b>${esc(m.name)}</b><span>${esc(m.text)}</span></div><span class="v">${kz(m.kz)}</span></div>`)
+      .map((m, i) => `<div class="row${i === 0 && !cfg.reduceMotion ? " fresh" : ""}"><div class="t"><b>${esc(m.name)}</b><span>${esc(m.text)}</span></div><span class="v">${s.freeLaunch?"":kz(m.kz)}</span></div>`)
       .join("")}</div>`;
   } else {
-    const items = s.latest.map((m) => `<span class="it"><b>${esc(m.name)}</b> <em>${kz(m.kz)} Kz</em> ${esc(m.text)}</span>`).join("");
+    const items = s.latest.map((m) => `<span class="it"><b>${esc(m.name)}</b> <em>${s.freeLaunch?"":kz(m.kz)+" Kz"}</em> ${esc(m.text)}</span>`).join("");
     host.innerHTML = `<div class="w4 ticker th-${cfg.theme}"><span class="lab">Últimas</span><div class="belt"><div class="move${cfg.reduceMotion ? " still" : ""}">${items}${items}</div></div></div>`;
   }
 }

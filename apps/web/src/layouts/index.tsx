@@ -1,9 +1,9 @@
-import type { Me, StreamerProfile } from "@fedha/contracts";
+import type { Me, StreamerProfile, PlatformInfo } from "@fedha/contracts";
 import { clearSession, api } from "../shared/api/client";
 import { queries, useResource } from "../shared/api/resource";
 ﻿import { LayoutDashboard, ListMusic, CirclePlay, Link2, SlidersHorizontal, PanelsTopLeft, Target, Wallet, History, Users, UserRound, Receipt, TriangleAlert, LifeBuoy, ArrowUpRight, Undo2, Scale, BadgeCheck, Radio, ShieldCheck, ListFilter, Settings, KeyRound, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useRouteLoaderData, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useRouteLoaderData, useLocation, Navigate } from "react-router-dom";
 import { Logo, Talao, Wave, LiveBadge } from "../shared/ui";
 import { queue } from "../shared/mocks/data";
 
@@ -56,6 +56,10 @@ const MenuContext = createContext<{ open: () => void; admin: boolean }>({ open: 
 function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: ReactNode; foot: ReactNode; admin?: boolean }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
+  const platform = useResource<PlatformInfo>("/public/platform");
+  const free = !!platform.data?.freeLaunch;
+  const hidden = new Set(["/painel/carteira","/admin/levantamentos","/admin/reembolsos","/admin/reconciliacao"]);
+  const shown = free ? nav.map(g=>({...g, title:g.title==="Dinheiro"?"Atividade":g.title,items:g.items.filter(i=>!hidden.has(i.to)).map(i=>i.label==="Preços e filtros"?{...i,label:"Mensagens e filtros"}:i)})).filter(g=>g.items.length) : nav;
   useEffect(() => setOpen(false), [loc.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -68,6 +72,7 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
     window.addEventListener("keydown", close);
     return () => { document.body.style.overflow = overflow; window.removeEventListener("keydown", close); previous?.focus(); };
   }, [open]);
+  if (free && [...hidden].some(h=>loc.pathname===h || loc.pathname.startsWith(h+"/"))) return <Navigate to={admin ? "/admin" : "/painel"} replace />;
   return (
     <div className={["shell", !admin && loc.pathname.startsWith("/painel/widgets") && "widget-shell", open && "open", admin && "admin-shell"].filter(Boolean).join(" ")} onClick={(e) => { if (open && (e.target as HTMLElement).classList.contains("shell")) setOpen(false); }}>
       {open && <button className="menu-scrim" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
@@ -75,7 +80,7 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
         {open && <button className="menu-close" aria-label="Fechar menu" onClick={() => setOpen(false)}>×</button>}
         {head}
         <nav aria-label="Navegação principal">
-          {nav.map((g, gi) => (
+          {shown.map((g, gi) => (
             <div key={gi} className="grp">
               {g.title && <span className="grp-t">{g.title}</span>}
               {g.items.map((i) => (
@@ -93,7 +98,7 @@ function Shell({ nav, head, foot, admin = false }: { nav: NavGroup[]; head: Reac
         <MenuContext.Provider value={{ open: () => setOpen(true), admin }}>
           <Outlet />
           {!admin && <nav className="mobile-tabs" aria-label="Atalhos da live">
-            {[[ "/painel","Início"],["/painel/fila","Fila"],["/painel/player","Player"],["/painel/carteira","Carteira"]].map(([to,label])=><NavLink key={to} to={to!} end>{label}</NavLink>)}
+            {[[ "/painel","Início"],["/painel/fila","Fila"],["/painel/player","Player"],[free?"/painel/widgets":"/painel/carteira",free?"Widgets":"Carteira"]].map(([to,label])=><NavLink key={to} to={to!} end>{label}</NavLink>)}
           </nav>}
         </MenuContext.Provider>
       </div>

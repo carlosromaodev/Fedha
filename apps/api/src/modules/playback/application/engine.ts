@@ -80,7 +80,7 @@ export class PlaybackEngine {
 
     const extra = st.extra.shift();
     if (extra) {
-      this.send(st, conn, { ...extra, ...decorate(extra.amountKz, cfg) }, null);
+      this.send(st, conn, { ...extra, ...decorate(extra.amountKz, cfg), ...(this.ctx.env.FREE_LAUNCH ? { showAmount: false } : {}) }, null);
       return;
     }
     if (s.status !== "active") return;
@@ -108,6 +108,7 @@ export class PlaybackEngine {
       voice: voice?.name ?? null,
       priority: next.priority,
       ...decorate(next.amount, cfg),
+      ...(next.amount === 0 ? { showAmount: false } : {}),
     };
     this.send(st, conn, alert, next.id);
     await publishOrder(this.ctx, next.id);

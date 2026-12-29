@@ -3,6 +3,7 @@ import { Link, useParams, useRouteLoaderData } from "react-router-dom";
 import type { z } from "zod";
 import type {
   Me,
+  PlatformInfo,
   DashboardView,
   WalletView,
   QueueSnapshot,
@@ -140,6 +141,7 @@ const date = (s: string) =>
     month: "2-digit",
   });
 export function Dashboard() {
+  const free = !!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   const me = useRouteLoaderData("streamer") as Me;
   return (
     <Panel
@@ -173,7 +175,8 @@ export function Dashboard() {
                 <Link className="card" to="/painel/historico"><span className="eyebrow">Atividade</span><b className="big">Histórico</b></Link>
               </div>
             </div>
-            <div className="revenue-grid">
+            {free && <section className="card free-activity"><span className="eyebrow">Atividade · fase gratuita</span><h2>{d.messages.today}</h2><p>Mensagens recebidas hoje · {d.messages.month} este mês</p><Link to="/painel/fila">Abrir a fila ↗</Link></section>}
+            {!free && <div className="revenue-grid">
               <section className="chart-card">
                 <span className="eyebrow">Hoje · líquido</span>
                 <h2>{kz(d.revenue.today)}</h2>
@@ -220,7 +223,7 @@ export function Dashboard() {
                 />
               </div>
             </div>
-            <div className="grid g2">
+            }<div className="grid g2">
               <section className="card">
                 <Radio />
                 <h2>Saídas para a live</h2>
@@ -243,12 +246,12 @@ export function Dashboard() {
                 <Talao
                   key={m.id}
                   name={m.donorName}
-                  value={m.amount}
+                  value={m.amount === 0 ? "Grátis" : m.amount}
                   text={m.text ?? "Áudio gravado"}
                 />
               ))
             ) : (
-              <Empty>A primeira mensagem paga aparece aqui.</Empty>
+              <Empty>A primeira mensagem aparece aqui.</Empty>
             )}
           </>
         )}
@@ -257,6 +260,7 @@ export function Dashboard() {
   );
 }
 export function Queue() {
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   const q = useResource<QueueSnapshot>("/streamer/queue", 15000);
   useEffect(
     () =>
@@ -273,13 +277,13 @@ export function Queue() {
         <>
           <div className="grid g2">
             <Stat label="Na fila" value={String(q.data.stats.queued)} />
-            <Stat label="Total na live" value={q.data.stats.liveTotal} />
+            <Stat label={free?"Espera média (s)":"Total na live"} value={free?String(q.data.stats.avgWaitSeconds):q.data.stats.liveTotal} />
           </div>
           <h2>A tocar agora</h2>
           {q.data.nowPlaying ? (
             <Talao
               name={q.data.nowPlaying.donorName}
-              value={q.data.nowPlaying.amount}
+              value={q.data.nowPlaying.amount===0?"Grátis":q.data.nowPlaying.amount}
               text={q.data.nowPlaying.text}
             />
           ) : (
@@ -287,7 +291,7 @@ export function Queue() {
           )}
           <h2>A seguir</h2>
           {q.data.queued.map((m) => (
-            <Talao key={m.id} name={m.donorName} value={m.amount} text={m.text}>
+            <Talao key={m.id} name={m.donorName} value={m.amount === 0 ? "Grátis" : m.amount} text={m.text}>
               <details>
                 <summary>Gerir mensagem</summary>
                 <Submit
@@ -334,7 +338,7 @@ export function History() {
               <Talao
                 key={m.id}
                 name={m.donorName}
-                value={m.amount}
+                value={m.amount === 0 ? "Grátis" : m.amount}
                 text={m.text ?? "Áudio gravado"}
                 meta={date(m.createdAt)}
               >
@@ -350,7 +354,7 @@ export function History() {
                     title="Repetir na live"
                     run={() => change("/streamer/queue/" + m.id + "/replay")}
                   />
-                  <Submit
+                  {m.amount > 0 && <Submit
                     title="Pedir revisão de reembolso"
                     run={(f) =>
                       change("/streamer/messages/" + m.id + "/refund-request", {
@@ -359,7 +363,7 @@ export function History() {
                     }
                   >
                     <Input name="reason" label="Motivo" />
-                  </Submit>
+                  </Submit>}
                 </details>
               </Talao>
             ))
@@ -372,6 +376,7 @@ export function History() {
   );
 }
 export function Goals() {
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   return (
     <Panel title="Metas">
       <section className="card">
@@ -386,7 +391,7 @@ export function Goals() {
           }
         >
           <Input name="title" label="Título" />
-          <Input name="target" label="Objectivo em Kz" type="number" />
+          <Input name="target" label={free?"Número de mensagens":"Objectivo em Kz"} type="number" />
         </Submit>
       </section>
       <Data<Items<z.infer<typeof GoalView>>> path="/streamer/goals">
@@ -397,7 +402,7 @@ export function Goals() {
                 <h2>{g.title}</h2>
                 <progress value={g.current} max={g.target} />
                 <p>
-                  {kz(g.current)} / {kz(g.target)}
+                  {g.unit==="messages"?g.current+" / "+g.target+" mensagens":kz(g.current)+" / "+kz(g.target)}
                 </p>
                 {g.status === "active" && (
                   <Submit
@@ -790,9 +795,10 @@ export function Help() {
   );
 }
 export function Pricing() {
+  const free = !!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   return (
-    <Panel title="Preços e filtros">
-      <Data<PricingConfig> path="/streamer/pricing">
+    <Panel title={free?"Mensagens e filtros":"Preços e filtros"}>
+      {!free && <Data<PricingConfig> path="/streamer/pricing">
         {(p) => (
           <section className="card">
             <Submit
@@ -858,6 +864,7 @@ export function Pricing() {
           </section>
         )}
       </Data>
+      }
       <Data<{ blockedWords: string[] }> path="/streamer/filters">
         {(d) => (
           <Submit

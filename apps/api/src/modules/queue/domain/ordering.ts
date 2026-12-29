@@ -3,6 +3,7 @@ export interface Queueable {
   priority: boolean;
   amount: number;
   paidAt: Date | null;
+  createdAt?: Date;
 }
 
 /**
@@ -14,6 +15,6 @@ export function sortQueue<T extends Queueable>(items: T[], order: "arrival" | "a
   return [...items].sort((a, b) => {
     if (a.priority !== b.priority) return a.priority ? -1 : 1;
     if (order === "amount" && a.amount !== b.amount) return b.amount - a.amount;
-    return t(a.paidAt) - t(b.paidAt) || a.id.localeCompare(b.id);
+    return t(a.paidAt ?? a.createdAt ?? null) - t(b.paidAt ?? b.createdAt ?? null) || a.id.localeCompare(b.id);
   });
 }

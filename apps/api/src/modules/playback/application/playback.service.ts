@@ -54,9 +54,9 @@ export async function testAlert(ctx: Ctx, s: Streamer, actor: { id: string; type
   const key = `audio/${s.id}/teste-${uuid()}.${r.ext}`;
   await ctx.storage.put(key, r.data, r.mime);
   const alert: AlertEvent = {
-    id: `TESTE-${uuid().slice(0, 8)}`, streamerId: s.id, donorName: "Fedha Live", amountKz: 1000, kind: "text",
+    id: `TESTE-${uuid().slice(0, 8)}`, streamerId: s.id, donorName: "Fedha Live", amountKz: ctx.env.FREE_LAUNCH ? 0 : 1000, kind: "text",
     text: "Alerta de teste: se vês isto e ouves a voz, o overlay está pronto.", audioUrl: ctx.storage.publicUrl(key),
-    durationMs: r.durationMs, showAmount: true, createdAt: ctx.now().toISOString(), isTest: true,
+    durationMs: r.durationMs, showAmount: !ctx.env.FREE_LAUNCH, createdAt: ctx.now().toISOString(), isTest: true,
   };
   const targets = ctx.hub.outputsOf(s.id, engine(ctx).targetKinds(s.outputMode));
   engine(ctx).lastTests.set(s.id, { id: alert.id, sentAt: ctx.now().toISOString(), pageOpen: targets.length > 0, played: false });
@@ -72,7 +72,7 @@ export async function replay(ctx: Ctx, s: Streamer, orderId: string, actor: { id
   if (o.status !== "played" || !o.audioKey) throw conflict("not_replayable", "Só podes repetir mensagens já tocadas.");
   const alert: AlertEvent = {
     id: `${o.id}-R${uuid().slice(0, 4)}`, streamerId: s.id, donorName: o.donorName, amountKz: o.amount, kind: o.kind as "text" | "audio",
-    text: o.kind === "text" ? o.text : null, audioUrl: ctx.storage.publicUrl(o.audioKey), durationMs: o.durationMs ?? 5000, showAmount: true,
+    text: o.kind === "text" ? o.text : null, audioUrl: ctx.storage.publicUrl(o.audioKey), durationMs: o.durationMs ?? 5000, showAmount: !ctx.env.FREE_LAUNCH,
     createdAt: (o.paidAt ?? o.createdAt).toISOString(), isReplay: true,
   };
   engine(ctx).enqueueExtra(s.id, alert);
@@ -98,8 +98,8 @@ export async function ranking(ctx: Ctx, streamerId: string, period: "live" | "da
   const since = period === "day" ? startOfLuandaDay(now) : period === "month" ? new Date(now.getTime() - 30 * 86400_000) : new Date(now.getTime() - 12 * 3600_000);
   const rows = await ctx.db.select({ donorName: schema.orders.donorName, total: sql<string>`sum(${schema.orders.amount})`, count: sql<string>`count(*)` })
     .from(schema.orders)
-    .where(and(eq(schema.orders.streamerId, streamerId), inArray(schema.orders.status, ["queued", "playing", "played"]), eq(schema.orders.anonymous, false), gte(schema.orders.paidAt, since)))
-    .groupBy(schema.orders.donorName).orderBy(desc(sql`sum(${schema.orders.amount})`)).limit(size);
+    .where(and(eq(schema.orders.streamerId, streamerId), inArray(schema.orders.status, ["queued", "playing", "played"]), eq(schema.orders.anonymous, false), gte(ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt, since), ctx.env.FREE_LAUNCH ? eq(schema.orders.amount,0) : undefined))
+    .groupBy(schema.orders.donorName).orderBy(desc(ctx.env.FREE_LAUNCH ? sql`count(*)` : sql`sum(${schema.orders.amount})`)).limit(size);
   return rows.map((r) => ({ donorName: r.donorName, total: Number(r.total), count: Number(r.count) }));
 }
 
@@ -123,8 +123,9 @@ export async function overlayState(ctx: Ctx, streamerId: string, cfg?: { ranking
     await ctx.db.select({ n: sql<string>`count(*)` }).from(schema.orders).where(and(eq(schema.orders.streamerId, streamerId), inArray(schema.orders.status, ["queued", "playing"]))),
   ];
   return {
+    freeLaunch:ctx.env.FREE_LAUNCH,
     goal: goal ? { title: goal.title, current: goal.current, target: goal.target } : null,
-    ranking: rk.map((r) => ({ name: r.donorName, kz: r.total })),
+    ranking: rk.map((r) => ({ name: r.donorName, kz: r.total, count:r.count })),
     latest: lt.map((m) => ({ name: m.donorName, kz: m.amount, text: m.text ?? "Mensagem de voz" })),
     queueSize: Number(q[0]?.n ?? 0),
   };

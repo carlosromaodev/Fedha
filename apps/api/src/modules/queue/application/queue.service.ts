@@ -48,9 +48,9 @@ export function outputsStatus(ctx: Ctx, s: Streamer): OutputsStatus {
 
 /** Início da "live atual": primeira mensagem paga depois de uma pausa de 6 h sem mensagens (aproximação sem API das plataformas). */
 async function liveStart(ctx: Ctx, streamerId: string) {
-  const rows = await ctx.db.select({ paidAt: schema.orders.paidAt }).from(schema.orders)
-    .where(and(eq(schema.orders.streamerId, streamerId), inArray(schema.orders.status, ["queued", "playing", "played"]), gte(schema.orders.paidAt, new Date(ctx.now().getTime() - 24 * 3600_000))))
-    .orderBy(desc(schema.orders.paidAt));
+  const rows = await ctx.db.select({ paidAt: ctx.env.FREE_LAUNCH?schema.orders.createdAt:schema.orders.paidAt }).from(schema.orders)
+    .where(and(eq(schema.orders.streamerId, streamerId), inArray(schema.orders.status, ["queued", "playing", "played"]), gte(ctx.env.FREE_LAUNCH?schema.orders.createdAt:schema.orders.paidAt, new Date(ctx.now().getTime() - 24 * 3600_000))))
+    .orderBy(desc(ctx.env.FREE_LAUNCH?schema.orders.createdAt:schema.orders.paidAt));
   let start = ctx.now();
   for (const r of rows) {
     if (!r.paidAt) continue;
@@ -67,8 +67,8 @@ export async function snapshot(ctx: Ctx, streamerId: string): Promise<QueueSnaps
   const recent = await ctx.db.select().from(schema.orders).where(and(eq(schema.orders.streamerId, s.id), eq(schema.orders.status, "played"))).orderBy(desc(schema.orders.playedAt)).limit(20);
   const since = await liveStart(ctx, s.id);
   const [tot] = await ctx.db.select({ s: sql<string>`coalesce(sum(${schema.orders.amount}), 0)` }).from(schema.orders)
-    .where(and(eq(schema.orders.streamerId, s.id), inArray(schema.orders.status, ["queued", "playing", "played"]), gte(schema.orders.paidAt, since)));
-  const waits = recent.filter((o) => o.paidAt && o.startedAt).map((o) => (o.startedAt!.getTime() - o.paidAt!.getTime()) / 1000);
+    .where(and(eq(schema.orders.streamerId, s.id), inArray(schema.orders.status, ["queued", "playing", "played"]), gte(ctx.env.FREE_LAUNCH?schema.orders.createdAt:schema.orders.paidAt, since)));
+  const waits = recent.filter((o) => (o.paidAt || ctx.env.FREE_LAUNCH) && o.startedAt).map((o) => (o.startedAt!.getTime() - (o.paidAt ?? o.createdAt).getTime()) / 1000);
   return {
     nowPlaying: playing ? itemView(ctx, playing, null) : null,
     queued: queued.map((o, i) => itemView(ctx, o, i + 1)),

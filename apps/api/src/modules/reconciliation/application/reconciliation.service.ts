@@ -1,3 +1,4 @@
+import { AppError } from "../../../shared/errors/app-error";
 import { and, desc, eq, gte, lt, inArray } from "drizzle-orm";
 import { schema } from "../../../shared/database/client";
 import type { Ctx } from "../../../shared/context";
@@ -15,6 +16,7 @@ const dayBounds = (day: string) => {
  * Diferenças: pago no gateway sem pedido, pedido sem pagamento no gateway, valor diferente.
  */
 export async function runReconciliation(ctx: Ctx, day: string, providerName?: string, actorId?: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const gateways = providerName ? [ctx.gateways.byName(providerName)].filter(Boolean) : ctx.gateways.all();
   const runs = [];
   for (const g of gateways) {
@@ -71,6 +73,7 @@ export async function openItems(ctx: Ctx) {
 }
 
 export async function resolveItem(ctx: Ctx, id: string, resolution: string, adminId: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const i = await ctx.db.query.reconciliationItems.findFirst({ where: eq(schema.reconciliationItems.id, id) });
   if (!i) throw notFound("Diferença");
   await ctx.db.update(schema.reconciliationItems).set({ status: "resolved", resolution, resolvedBy: adminId }).where(eq(schema.reconciliationItems.id, id));

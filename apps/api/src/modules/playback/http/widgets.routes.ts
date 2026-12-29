@@ -74,7 +74,7 @@ export async function widgetRoutes(app: FastifyInstance, ctx: Ctx) {
    * (O mesmo que POST /v1/sandbox/payments/:id/confirm, disponível fora de produção.)
    */
   app.post("/v1/dev/payments/:id/:action", async (req) => {
-    if (ctx.env.NODE_ENV === "production") throw forbidden("Indisponível em produção.");
+    if (ctx.env.FREE_LAUNCH || ctx.env.NODE_ENV === "production") throw forbidden("Indisponível em produção.");
     const { id, action } = req.params as { id: string; action: string };
     if (action !== "confirm" && action !== "decline") throw notFound("Ação");
     let paymentId = id;

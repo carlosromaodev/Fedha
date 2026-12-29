@@ -1,3 +1,4 @@
+import { AppError } from "../../../shared/errors/app-error";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { schema } from "../../../shared/database/client";
 import type { Ctx } from "../../../shared/context";
@@ -36,6 +37,7 @@ export async function blockers(ctx: Ctx, s: Streamer) {
 }
 
 export async function quote(ctx: Ctx, s: Streamer, amount: number) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const settings = await getSettings(ctx);
   const { available } = await streamerBalances(ctx.db, s.id);
   const fee = settings.withdrawalFee;
@@ -50,6 +52,7 @@ export async function quote(ctx: Ctx, s: Streamer, amount: number) {
 
 /** S11 / F6 — pedido → 2FA → verificações → aprovação (automática ou manual) → pagamento → comprovativo. */
 export async function requestWithdrawal(ctx: Ctx, s: Streamer, input: { amount: number; destinationType: "iban" | "mcx"; twoFactorCode: string }, ip: string | null) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const u = await userById(ctx, s.userId);
   if (!u.twoFactorMethod) throw unprocessable("2fa_required", "Ativa a verificação em dois passos antes de levantar.");
   await verifySecondFactor(ctx, u, input.twoFactorCode, "withdrawal");
@@ -99,6 +102,7 @@ async function get(ctx: Ctx, id: string) {
 
 // ------------------------------------------------------------- B6 back-office
 export async function approve(ctx: Ctx, id: string, adminId: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const w = await get(ctx, id);
   if (!["requested", "in_review"].includes(w.status)) throw conflict("invalid_state", "Este levantamento não está à espera de aprovação.");
   await ctx.db.update(schema.withdrawals).set({ status: "approved", approvedAt: ctx.now(), reviewedBy: adminId }).where(eq(schema.withdrawals.id, id));
@@ -106,6 +110,7 @@ export async function approve(ctx: Ctx, id: string, adminId: string) {
 }
 
 export async function reject(ctx: Ctx, id: string, reason: string, adminId: string, status: "rejected" | "failed" = "rejected") {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const w = await get(ctx, id);
   if (["paid", "rejected", "failed"].includes(w.status)) throw conflict("invalid_state", "Este levantamento já foi fechado.");
   await ctx.db.transaction(async (tx) => {
@@ -117,6 +122,7 @@ export async function reject(ctx: Ctx, id: string, reason: string, adminId: stri
 }
 
 export async function markPaid(ctx: Ctx, id: string, adminId: string, proof?: { data: Buffer; mime: string; ext: string }) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const w = await get(ctx, id);
   if (!["approved", "paying"].includes(w.status)) throw conflict("invalid_state", "Só podes marcar como pago um levantamento aprovado.");
   let proofKey: string | null = null;
@@ -144,6 +150,7 @@ export async function adminQueue(ctx: Ctx, statuses: string[]) {
 
 /** Ficheiro de pagamentos em lote (CSV) dos aprovados; passam a "em pagamento". */
 export async function exportBatch(ctx: Ctx, adminId: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const rows = await ctx.db.select().from(schema.withdrawals).where(eq(schema.withdrawals.status, "approved"));
   const batchId = `LOTE-${ctx.now().toISOString().slice(0, 10)}-${uuid().slice(0, 4)}`;
   const lines = ["id;beneficiario;tipo;iban_ou_telefone;banco;valor_kz"];

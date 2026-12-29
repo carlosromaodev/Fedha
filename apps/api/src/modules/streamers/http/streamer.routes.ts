@@ -230,6 +230,7 @@ export async function streamerRoutes(app: FastifyInstance, ctx: Ctx) {
   });
   /** Pedido de reembolso ao suporte por falha técnica. */
   r.post("/v1/streamer/messages/:id/refund-request", { ...S, schema: { params: Id, body: RefundRequestBody } }, async (req, reply) => {
+    if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
     const s = await streamerOf(ctx, req);
     const o = await ctx.db.query.orders.findFirst({ where: and(eq(schema.orders.id, req.params.id), eq(schema.orders.streamerId, s.id)) });
     if (!o) throw notFound("Mensagem");

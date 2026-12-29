@@ -21,7 +21,7 @@ export async function quote(ctx: Ctx, handle: string, body: QuoteBody) {
   const pricing = await getPricing(ctx, s.id);
   const r = priceMessage(pricing, body);
   const hit = body.kind === "text" && body.text ? await checkMessageText(ctx, s.id, body.text) : null;
-  return { lines: r.lines, total: r.total, chars: r.chars, nextTier: r.nextTier, hit, problem: r.problem };
+  return { lines: ctx.env.FREE_LAUNCH ? [] : r.lines, total: ctx.env.FREE_LAUNCH ? 0 : r.total, chars: r.chars, nextTier: ctx.env.FREE_LAUNCH ? null : r.nextTier, hit, problem: r.problem };
 }
 
 /** F1/F2 passo 4: o servidor valida (filtros, limites, streamer ativo) e cria o pedido com preço congelado. */
@@ -52,14 +52,14 @@ export async function createOrder(ctx: Ctx, handle: string, body: CreateOrderBod
     throw forbidden("Não é possível enviar mensagens a este streamer a partir deste número ou dispositivo.", "donor_blocked");
 
   // Limites por doador (anti-abuso): por dia, por telemóvel ou dispositivo.
-  if (body.phone || body.deviceId) {
+  if (body.phone || body.deviceId || (ctx.env.FREE_LAUNCH && ip)) {
     const since = startOfLuandaDay(ctx.now());
-    const who = or(body.phone ? eq(schema.orders.donorPhone, body.phone) : undefined, body.deviceId ? eq(schema.orders.deviceId, body.deviceId) : undefined);
+    const who = or(body.phone ? eq(schema.orders.donorPhone, body.phone) : undefined, body.deviceId ? eq(schema.orders.deviceId, body.deviceId) : undefined, ctx.env.FREE_LAUNCH && ip ? eq(schema.orders.ip, ip) : undefined);
     const [r] = await ctx.db
       .select({ n: sql<string>`count(*)`, kz: sql<string>`coalesce(sum(${schema.orders.amount}), 0)` })
       .from(schema.orders)
       .where(and(who, gte(schema.orders.createdAt, since), inArray(schema.orders.status, [...PAID_STATES, "awaiting_payment"])));
-    if (Number(r!.n) >= settings.donorDailyMaxMessages || Number(r!.kz) + price.total > settings.donorDailyMaxAmount)
+    if (Number(r!.n) >= settings.donorDailyMaxMessages || (!ctx.env.FREE_LAUNCH && Number(r!.kz) + price.total > settings.donorDailyMaxAmount))
       throw new AppError(429, "donor_limit", "Atingiste o limite diário de mensagens. Tenta amanhã.");
   }
 
@@ -73,20 +73,22 @@ export async function createOrder(ctx: Ctx, handle: string, body: CreateOrderBod
       throw unprocessable("audio_too_long", "O áudio é mais longo do que o escalão escolhido.", { field: "audioTierSeconds" });
   }
 
-  const feePercent = s.feePercent ?? settings.platformFeePercent;
-  const feeAmount = feeOf(price.total, feePercent);
+  const amount = ctx.env.FREE_LAUNCH ? 0 : price.total;
+  const feePercent = ctx.env.FREE_LAUNCH ? 0 : s.feePercent ?? settings.platformFeePercent;
+  const feeAmount = feeOf(amount, feePercent);
   const now = ctx.now();
   const id = newOrderId();
   await ctx.db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id, streamerId: s.id, donorName, anonymous: body.anonymous || donorName === "Anónimo", donorPhone: body.phone ?? null, deviceId: body.deviceId ?? null,
       kind: body.kind, text, voiceId, effectId: body.effectId ?? null, priority: !!body.priority, audioTierSeconds: body.audioTierSeconds ?? null,
-      audioUploadId: audio?.id ?? null, lines: price.lines, amount: price.total, feePercent, feeAmount, netAmount: price.total - feeAmount,
-      status: "awaiting_payment", offlineAtCreation: accept.state === "offline_queue", ip, createdAt: now,
+      audioUploadId: audio?.id ?? null, lines: ctx.env.FREE_LAUNCH ? [] : price.lines, amount, feePercent, feeAmount, netAmount: amount - feeAmount,
+      status: ctx.env.FREE_LAUNCH ? "queued" : "awaiting_payment", offlineAtCreation: accept.state === "offline_queue", ip, createdAt: now,
       expiresAt: new Date(now.getTime() + 30 * 60_000),
     });
     if (audio) await tx.update(schema.audioUploads).set({ orderId: id }).where(eq(schema.audioUploads.id, audio.id));
   });
+  if (ctx.env.FREE_LAUNCH) ctx.bus.emit("order.queued", { orderId: id, streamerId: s.id });
   return orderView(ctx, await getOrder(ctx, id));
 }
 

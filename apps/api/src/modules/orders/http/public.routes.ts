@@ -42,7 +42,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: Ctx) {
   r.get("/v1/public/platform", async () => {
     const s = await getSettings(ctx);
     return {
-      defaultPricing:s.defaultPricing, platformFeePercent: s.platformFeePercent, withdrawalFee: s.withdrawalFee, withdrawalMin: s.withdrawalMin, retentionHours: s.retentionHours,
+      freeLaunch:ctx.env.FREE_LAUNCH, defaultPricing:s.defaultPricing, platformFeePercent: s.platformFeePercent, withdrawalFee: s.withdrawalFee, withdrawalMin: s.withdrawalMin, retentionHours: s.retentionHours,
       methods: (Object.keys(METHOD_LABEL) as (keyof typeof METHOD_LABEL)[]).map((id) => ({ id, label: METHOD_LABEL[id], active: s.activeMethods.includes(id) && chargeable(ctx,id) })),
       ...(await catalog(ctx)),
     };
@@ -60,10 +60,10 @@ export async function publicRoutes(app: FastifyInstance, ctx: Ctx) {
       id: s.id, handle: s.handle, displayName: s.displayName, bio: s.bio, avatarUrl: s.avatarUrl, bannerUrl: s.bannerUrl, socials: s.socials,
       verified: s.kycStatus === "approved", isLive: streamers.isEffectivelyLive(ctx, s), platform: s.platform,
       acceptState: accept.state, acceptMessage: accept.message, thankYouMessage: s.thankYouMessage,
-      pricing: await getPricing(ctx, s.id), ...(await catalog(ctx)), methods: settings.activeMethods.filter(m=>chargeable(ctx,m)),
+      freeLaunch:ctx.env.FREE_LAUNCH, pricing: await getPricing(ctx, s.id), ...(await catalog(ctx)), methods: settings.activeMethods.filter(m=>chargeable(ctx,m)),
       goal: await activeGoal(ctx, s.id),
       recentMessages: s.showRecentMessages ? await streamers.recentPlayed(ctx, s.id, 5) : null,
-      topDonors: s.showTopDonors ? await streamers.topDonors(ctx, s.id, new Date(ctx.now().getTime() - 30 * 86400_000), 5) : null,
+      topDonors: !ctx.env.FREE_LAUNCH && s.showTopDonors ? await streamers.topDonors(ctx, s.id, new Date(ctx.now().getTime() - 30 * 86400_000), 5) : null,
     };
   });
 

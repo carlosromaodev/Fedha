@@ -108,8 +108,8 @@ export const HistoryItem = z.object({
 export const RefundRequestBody = z.object({ reason: z.string().trim().min(5).max(500) });
 
 // ------------------------------------------------------------- S7 metas
-export const GoalView = z.object({ id: z.string(), title: z.string(), target: Kz, current: Kz, startsAt: IsoDate, endsAt: IsoDate.nullable(), status: z.enum(["active", "closed"]), closedAt: IsoDate.nullable(), reached: z.boolean() });
-export const CreateGoalBody = z.object({ title: z.string().trim().min(2).max(60), target: z.number().int().min(1000), endsAt: IsoDate.nullable().optional() });
+export const GoalView = z.object({ unit:z.enum(["kz","messages"]).optional(), id: z.string(), title: z.string(), target: Kz, current: Kz, startsAt: IsoDate, endsAt: IsoDate.nullable(), status: z.enum(["active", "closed"]), closedAt: IsoDate.nullable(), reached: z.boolean() });
+export const CreateGoalBody = z.object({ title: z.string().trim().min(2).max(60), target: z.number().int().min(1), endsAt: IsoDate.nullable().optional() });
 
 // ------------------------------------------------------------- S1 dashboard
 export const DashboardQuery = z.object({ range: z.enum(["7d", "14d", "30d", "90d"]).default("14d") });

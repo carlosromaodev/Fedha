@@ -115,6 +115,7 @@ function Recording({
 function Composer({ s }: { s: PublicStreamer }) {
   const nav = useNavigate(),
     p = s.pricing;
+  const free = !!s.freeLaunch;
   const [kind, setKind] = useState<"text" | "audio">(
       p.textEnabled ? "text" : "audio",
     ),
@@ -184,8 +185,9 @@ function Composer({ s }: { s: PublicStreamer }) {
       donorName: String(data.get("name") ?? ""),
       anonymous: anon,
       acceptTerms: data.has("terms"),
+      ...(free && data.get("phone") ? { phone: String(data.get("phone")) } : {}),
     });
-    nav("/" + s.handle + "/pagar?pedido=" + encodeURIComponent(result.id));
+    nav(free ? "/r/" + encodeURIComponent(result.id) : "/" + s.handle + "/pagar?pedido=" + encodeURIComponent(result.id));
   });
   const enabled = ["open", "offline_queue"].includes(s.acceptState);
   const limit = p.textTiers.at(-1)?.maxChars ?? 200;
@@ -208,12 +210,12 @@ function Composer({ s }: { s: PublicStreamer }) {
         <aside className="spectator-feed">
           <span className="spectator-caption">{latest ? "Última mensagem na live" : "Na live"}</span>
           <div className="spectator-playing"><p>{latest?.text ?? (latest ? "Mensagem de voz" : s.isLive ? "À espera da primeira mensagem." : "A live está offline.")}</p>
-            <small>{latest ? latest.donorName + " · " + kz(latest.amount) : "@" + s.handle}</small>
+            <small>{latest ? latest.donorName + (free ? "" : " · " + kz(latest.amount)) : "@" + s.handle}</small>
           </div>
           {recent.length > 1 && <span className="spectator-caption">Mensagens anteriores</span>}
-          {recent.slice(1).map(m => <Talao key={m.id} name={m.donorName} value={m.amount} text={m.text ?? "Mensagem de voz"} />)}
+          {recent.slice(1).map(m => <Talao key={m.id} name={m.donorName} value={m.amount === 0 ? "Grátis" : m.amount} text={m.text ?? "Mensagem de voz"} />)}
           {s.bio && <p>{s.bio}</p>}
-          {s.goal && <section><h3>{s.goal.title}</h3><progress value={s.goal.current} max={s.goal.target}/><p>{kz(s.goal.current)} / {kz(s.goal.target)}</p></section>}
+          {s.goal && <section><h3>{s.goal.title}</h3><progress value={s.goal.current} max={s.goal.target}/><p>{s.goal.unit==="messages"?s.goal.current+" / "+s.goal.target+" mensagens":kz(s.goal.current)+" / "+kz(s.goal.target)}</p></section>}
         </aside>
         <form className="spectator-form" onSubmit={e => { e.preventDefault(); order.mutate(new FormData(e.currentTarget)); }}>
           {s.acceptMessage && <p className="aviso">{s.acceptMessage}</p>}
@@ -256,12 +258,12 @@ function Composer({ s }: { s: PublicStreamer }) {
                   placeholder="Manda um salve à malta…"
                 />
               </Field>
-              <div className="spectator-tiers">{p.textTiers.map((t,i) => <div key={t.maxChars} data-active={count > (p.textTiers[i-1]?.maxChars ?? 0)}><b>{kz(t.price)}</b><small>{(p.textTiers[i-1]?.maxChars ?? 0)+1}–{t.maxChars}</small></div>)}</div>
+              {!free && <div className="spectator-tiers">{p.textTiers.map((t,i) => <div key={t.maxChars} data-active={count > (p.textTiers[i-1]?.maxChars ?? 0)}><b>{kz(t.price)}</b><small>{(p.textTiers[i-1]?.maxChars ?? 0)+1}–{t.maxChars}</small></div>)}</div>}
               {p.effectsEnabled && sounds.length > 0 && <>
-                <label className="spectator-option"><input className="spectator-switch" type="checkbox" checked={!!effect} onChange={e => setEffect(e.target.checked ? sounds[0].id : "")}/>Efeito sonoro <small>+{kz(p.effectPrice)}</small></label>
+                <label className="spectator-option"><input className="spectator-switch" type="checkbox" checked={!!effect} onChange={e => setEffect(e.target.checked ? sounds[0].id : "")}/>Efeito sonoro {!free && <small>+{kz(p.effectPrice)}</small>}</label>
                 {effect && <Field label="Efeito"><select value={effect} onChange={e=>setEffect(e.target.value)}>{sounds.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>}
               </>}
-              {p.premiumEnabled && premiums.length > 0 && <label className="spectator-option"><input className="spectator-switch" type="checkbox" checked={premiumSelected} onChange={e=>setVoice(e.target.checked ? premiums[0].id : p.defaultVoiceId)}/>Voz premium <small>+{kz(p.premiumVoicePrice)}</small></label>}
+              {p.premiumEnabled && premiums.length > 0 && <label className="spectator-option"><input className="spectator-switch" type="checkbox" checked={premiumSelected} onChange={e=>setVoice(e.target.checked ? premiums[0].id : p.defaultVoiceId)}/>Voz premium {!free && <small>+{kz(p.premiumVoicePrice)}</small>}</label>}
               {voiceChoices.length > 1 && <Field label="Voz"><select value={voice} onChange={e=>setVoice(e.target.value)}>{voiceChoices.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>}
             </>
           ) : (
@@ -276,7 +278,7 @@ function Composer({ s }: { s: PublicStreamer }) {
                 >
                   {p.audioTiers.map((t) => (
                     <option key={t.seconds} value={t.seconds}>
-                      {t.seconds} s · {kz(t.price)}
+                      {t.seconds} s{!free && " · " + kz(t.price)}
                     </option>
                   ))}
                 </select>
@@ -295,9 +297,10 @@ function Composer({ s }: { s: PublicStreamer }) {
                 className="spectator-switch" checked={priority}
                 onChange={(e) => setPriority(e.target.checked)}
               />{" "}
-              Prioridade na fila <small>+{kz(p.priorityPrice)}</small>
+              Prioridade na fila {!free && <small>+{kz(p.priorityPrice)}</small>}
             </label>
           )}
+          {free && <Field label="Telemóvel (opcional, para consultar a mensagem)"><input type="tel" name="phone" placeholder="9XX XXX XXX" /></Field>}
           <label className="spectator-terms">
             <input type="checkbox" required name="terms" /> Aceito as condições
             de envio.
@@ -311,7 +314,7 @@ function Composer({ s }: { s: PublicStreamer }) {
           <footer className="spectator-foot">
             {kind==="text" && <><button className="spectator-preview" type="button" disabled={!text.trim() || !!error} onClick={()=>preview.current?.play().catch(()=>setError("Não foi possível ouvir a prévia."))}><Play size={16}/> Ouvir como vai soar</button><audio ref={preview} preload="none" src={text.trim() ? API_URL+"/v1/public/tts-preview?"+new URLSearchParams({text,voiceId:voice,handle:s.handle}) : undefined}/></>}
           <RouteButton
-            value={quote?.total}
+            value={free ? undefined : quote?.total}
             disabled={
               !enabled ||
               !quote ||
@@ -320,7 +323,7 @@ function Composer({ s }: { s: PublicStreamer }) {
               (kind === "audio" && !file)
             }
           >
-            Continuar
+            {free ? "Enviar mensagem" : "Continuar"}
           </RouteButton>
           </footer>
         </form>
@@ -347,6 +350,10 @@ export function PayPage() {
   const [params] = useSearchParams(),
     id = params.get("pedido"),
     { handle } = useParams();
+  const platform = useResource<PlatformInfo>("/public/platform");
+  const nav = useNavigate();
+  useEffect(() => { if (platform.data?.freeLaunch) nav("/" + handle, { replace: true }); }, [platform.data?.freeLaunch, nav, handle]);
+  if (!platform.data || platform.data.freeLaunch) return <Feedback error={platform.error} pending={platform.isPending} />;
   return id ? (
     <Payment id={id} />
   ) : (
@@ -423,7 +430,7 @@ function Payment({ id }: { id: string }) {
           <input type="tel" name="phone" required autoComplete="tel" defaultValue="+244 "
             pattern="(?:\+?244|00244)?[ .\-]*9(?:[ .\-]*[0-9]){8}" />
         </Field>
-        <label className="spectator-terms"><input type="checkbox" required /> Aceito que a mensagem seja emitida automaticamente na live após o pagamento.</label>
+          <label className="spectator-terms"><input type="checkbox" required /> Aceito que a mensagem seja emitida automaticamente na live após o pagamento.</label>
         <Feedback error={pay.error} />
         <RouteButton
           disabled={!selected || !q.data || pay.isPending}
@@ -458,11 +465,11 @@ export function ReceiptPage() {
         {o && (
           <>
             <span className="donor-stamp">{o.paidAt ? "Pagamento confirmado" : status[o.status]}</span>
-            <h1>{kz(o.amount)}</h1>
+            <h1>{o.amount === 0 ? "Mensagem enviada" : kz(o.amount)}</h1>
             <p>{o.streamer.displayName} · {status[o.status]}</p>
             <Talao
               name={o.donorName}
-              value={o.amount}
+              value={o.amount === 0 ? "Grátis" : o.amount}
               text={o.text ?? "Áudio gravado"}
             />
             {o.statusReason && <p>{o.statusReason}</p>}
@@ -489,17 +496,17 @@ export function ReceiptPage() {
                 )}
               </>
             )}
-            {o.paidAt && <ol className="donor-timeline">
-              <li>Pago <time>{new Date(o.paidAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"})}</time></li>
+            {(o.paidAt || o.amount === 0) && <ol className="donor-timeline">
+              <li>{o.paidAt ? "Pago" : "Enviado"} <time>{new Date(o.paidAt ?? o.createdAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"})}</time></li>
               <li>Na fila <span>{o.queuePosition ?? "?"}</span></li>
               <li>A tocar na live <span>{o.playedAt ? new Date(o.playedAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"}) : status[o.status]}</span></li>
             </ol>}
-            {o.paidAt && (
+            {(o.paidAt || o.amount === 0) && (
               <Link
                 className="btn"
                 to={"/r/" + encodeURIComponent(o.id) + "/recibo"}
               >
-                Ver recibo
+                {o.amount === 0 ? "Ver comprovativo" : "Ver recibo"}
               </Link>
             )}
             {o.queuePosition && <p>Posição na fila · {o.queuePosition}</p>}
@@ -586,14 +593,14 @@ export function PrintableReceipt() {
     donorName: string;
     lines: { label: string; kz: number }[];
     total: number;
-    paidAt: string;
+    paidAt: string | null;
     status: OrderView["status"];
   }>("/public/orders/" + encodeURIComponent(id!) + "/receipt");
   return (
     <main className="donor-paper flow-shell receipt">
       <Logo />
       <article className="flow-card stack">
-        <span className="eyebrow">Recibo Fedha LIVE</span>
+        <span className="eyebrow">Comprovativo Fedha LIVE</span>
         <h1>{id}</h1>
         <Feedback error={q.error} pending={q.isPending} />
         {q.data && (
@@ -602,9 +609,9 @@ export function PrintableReceipt() {
               {q.data.donorName} → {q.data.streamer}
             </p>
             <p>
-              {new Date(q.data.paidAt).toLocaleString("pt-PT", {
+              {q.data.paidAt ? new Date(q.data.paidAt).toLocaleString("pt-PT", {
                 timeZone: "Africa/Luanda",
-              })}{" "}
+              }) : "Mensagem gratuita"}{" "}
               · Luanda
             </p>
             {q.data.lines.map((r, i) => (
@@ -613,7 +620,7 @@ export function PrintableReceipt() {
                 <span>{kz(r.kz)}</span>
               </div>
             ))}
-            <h2>Total · {kz(q.data.total)}</h2>
+            <h2>{q.data.total === 0 ? "Envio gratuito" : "Total · " + kz(q.data.total)}</h2>
             <p>{status[q.data.status]}</p>
             <button className="btn verde" onClick={() => window.print()}>
               Imprimir ou guardar PDF

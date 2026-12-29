@@ -26,6 +26,7 @@ const TTL_MIN: Record<PaymentMethod, (s: Awaited<ReturnType<typeof getSettings>>
 
 /** P3 — inicia o pagamento do pedido pelo método escolhido. "Tentar de novo" e "Mudar método" chamam isto outra vez. */
 export async function createPayment(ctx: Ctx, orderId: string, body: CreatePaymentBody, ip: string | null) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const order = await getOrder(ctx, orderId);
   const now = ctx.now();
   if (!["awaiting_payment", "payment_failed"].includes(order.status))
@@ -84,6 +85,7 @@ export async function createPayment(ctx: Ctx, orderId: string, body: CreatePayme
 // ------------------------------------------------------------- webhooks
 /** Webhook assinado do gateway. Idempotente: o mesmo evento duas vezes não faz nada. */
 export async function handleWebhook(ctx: Ctx, provider: string, headers: Record<string, string | string[] | undefined>, rawBody: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   if(provider==="sandbox" && ctx.env.NODE_ENV==="production") throw notFound("Fornecedor");
   const gateway = ctx.gateways.byName(provider);
   if (!gateway) throw notFound("Fornecedor");
@@ -126,6 +128,7 @@ export async function handleWebhook(ctx: Ctx, provider: string, headers: Record<
  * - pedido já pago (pagamento duplicado) ou valor diferente → reembolsado.
  */
 export async function confirmPayment(ctx: Ctx, paymentId: string, receivedAmount: number) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const now = ctx.now();
   let outcome = "noop" as "queued" | "refund" | "noop";
   let refundReason = "";
@@ -177,6 +180,7 @@ export async function confirmPayment(ctx: Ctx, paymentId: string, receivedAmount
 }
 
 export async function failPayment(ctx: Ctx, paymentId: string, status: "declined" | "expired" | "error", reason?: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const p = await ctx.db.query.payments.findFirst({ where: eq(schema.payments.id, paymentId) });
   if (!p || !["created", "pending"].includes(p.status)) return;
   const msg = reason ?? (status === "declined" ? "Pagamento recusado." : status === "expired" ? "O prazo para pagar terminou." : "Erro no pagamento.");
@@ -202,7 +206,9 @@ export async function failOrder(ctx: Ctx, orderId: string, reason: string, actor
   await ctx.db.transaction(async (tx) => {
     const o = await tx.query.orders.findFirst({ where: eq(schema.orders.id, orderId) });
     if (!o || !["queued", "playing", "played"].includes(o.status)) return;
+    if (ctx.env.FREE_LAUNCH && (o.amount !== 0 || o.paidAt)) throw new AppError(409, "free_launch", "Operação financeira bloqueada.");
     await tx.update(schema.orders).set({ status: "failed", statusReason: reason, failedAt: now }).where(eq(schema.orders.id, o.id));
+    if (o.amount === 0 && !o.paidAt) return;
     await reverseOrder(tx, o, now, !!o.releasedAt);
     const p = await tx.query.payments.findFirst({ where: and(eq(schema.payments.orderId, o.id), eq(schema.payments.status, "confirmed")) });
     paymentId = p?.id ?? null;
@@ -219,6 +225,7 @@ export async function failOrder(ctx: Ctx, orderId: string, reason: string, actor
  * sem contacto, fica para reclamação durante 90 dias na consulta de pedido (P5).
  */
 export async function startRefund(ctx: Ctx, paymentId: string, reason: string, opts: { countsAgainstOrder: boolean }) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const p = (await ctx.db.query.payments.findFirst({ where: eq(schema.payments.id, paymentId) }))!;
   const o = await getOrder(ctx, p.orderId);
   const settings = await getSettings(ctx);
@@ -246,6 +253,7 @@ export async function startRefund(ctx: Ctx, paymentId: string, reason: string, o
 }
 
 export async function completeRefund(ctx: Ctx, refundId: string, providerRef: string | null, actor?: { id: string }) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const now = ctx.now();
   const r = await ctx.db.query.refunds.findFirst({ where: eq(schema.refunds.id, refundId) });
   if (!r || r.status === "refunded") return refundId;
@@ -265,6 +273,7 @@ export async function completeRefund(ctx: Ctx, refundId: string, providerRef: st
 
 /** P5 — o doador sem contacto indica o número Multicaixa Express para receber o reembolso. */
 export async function claimRefund(ctx: Ctx, orderId: string, phone: string, mcxPhone: string) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const o = await getOrder(ctx, orderId);
   const payment = await ctx.db.query.payments.findFirst({ where: eq(schema.payments.orderId, o.id), orderBy: desc(schema.payments.createdAt) });
   if (o.donorPhone !== phone && payment?.phone !== phone) throw notFound("Pedido");
@@ -287,6 +296,7 @@ async function notifyDonorRefund(ctx: Ctx, o: Order, phone: string | null, amoun
 
 // ------------------------------------------------------------- expiração
 export async function expireStale(ctx: Ctx) {
+  if (ctx.env.FREE_LAUNCH) throw new AppError(409, "free_launch", "A fase gratuita não movimenta dinheiro.");
   const now = ctx.now();
   const stale = await ctx.db.select({ id: schema.payments.id }).from(schema.payments)
     .where(and(inArray(schema.payments.status, ["created", "pending"]), lt(schema.payments.expiresAt, now)));
@@ -321,7 +331,7 @@ export async function purgeAudio(ctx: Ctx, retentionDays: number) {
 /** Mensagens pagas que não tocaram em N dias são reembolsadas. */
 export async function refundUnplayed(ctx: Ctx, days: number) {
   const cutoff = new Date(ctx.now().getTime() - days * 86400_000);
-  const rows = await ctx.db.select({ id: schema.orders.id }).from(schema.orders).where(and(eq(schema.orders.status, "queued"), lt(schema.orders.paidAt, cutoff)));
+  const rows = await ctx.db.select({ id: schema.orders.id }).from(schema.orders).where(and(eq(schema.orders.status, "queued"), ctx.env.FREE_LAUNCH ? and(eq(schema.orders.amount, 0), isNull(schema.orders.paidAt), lt(schema.orders.createdAt, cutoff)) : lt(schema.orders.paidAt, cutoff)));
   for (const o of rows) await failOrder(ctx, o.id, `A mensagem não tocou em ${days} dias.`);
   return rows.length;
 }

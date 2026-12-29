@@ -4,8 +4,9 @@ import type { OverlayConfig } from "./config";
 
 /** Estado partilhado pelos widgets W2–W6 (meta, ranking, últimas mensagens). */
 export interface OverlayState {
+  freeLaunch?: boolean;
   goal: { title: string; current: number; target: number } | null;
-  ranking: Array<{ name: string; kz: number }>;
+  ranking: Array<{ name: string; kz: number; count?:number }>;
   latest: Array<{ name: string; kz: number; text: string }>;
   queueSize: number;
 }

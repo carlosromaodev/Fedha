@@ -29,6 +29,9 @@ const Env = z.object({
   /** Mostra os códigos OTP na resposta (só desenvolvimento, nunca em produção). */
   DEV_EXPOSE_OTP: bool.default(false),
 
+  // Modo gratuito: nunca permite movimentações financeiras.
+  FREE_LAUNCH: bool.default(false),
+
   // Pagamentos
   /** Fornecedor por método. "sandbox" simula tudo sem credenciais. */
   PAYMENTS_MCX_PROVIDER: z.enum(["sandbox", "appypay", "emis"]).default("sandbox"),
@@ -61,7 +64,7 @@ const Env = z.object({
   /** SMS: "ombala" (fornecedor angolano, o mesmo do MUTH e do UOR Connect), "http" (outro gateway) ou "console" (só log). */
   SMS_PROVIDER: z.enum(["console", "ombala", "http"]).default("console"),
   /** Remetente aprovado no fornecedor (até 11 caracteres). */
-  SMS_SENDER: z.string().max(11).default("FEDHA"),
+  SMS_SENDER: z.string().max(11).default("CODESMS"),
   OMBALA_API_URL: z.string().url().default("https://api.useombala.ao"),
   OMBALA_API_TOKEN: z.string().optional(),
   SMS_HTTP_URL: z.string().optional(),

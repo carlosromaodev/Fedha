@@ -4,6 +4,7 @@ import { PricingConfig, SoundEffect, Voice } from "./pricing";
 
 // ------------------------------------------------------------- P1 / P2
 export const PlatformInfo = z.object({
+  freeLaunch: z.boolean().optional(),
   defaultPricing: PricingConfig,
   platformFeePercent: z.number(),
   withdrawalFee: Kz,
@@ -21,10 +22,11 @@ export type AcceptState = z.infer<typeof AcceptState>;
 
 export const PublicMessage = z.object({ id: z.string(), donorName: z.string(), text: z.string().nullable(), kind: z.enum(["text", "audio"]), amount: Kz, at: IsoDate });
 export const TopDonor = z.object({ donorName: z.string(), total: Kz, count: z.number().int() });
-export const PublicGoal = z.object({ id: z.string(), title: z.string(), current: Kz, target: Kz, endsAt: IsoDate.nullable() });
+export const PublicGoal = z.object({ unit:z.enum(["kz","messages"]).optional(), id: z.string(), title: z.string(), current: Kz, target: Kz, endsAt: IsoDate.nullable() });
 export type PublicGoal = z.infer<typeof PublicGoal>;
 
 export const PublicStreamer = z.object({
+  freeLaunch: z.boolean().optional(),
   id: z.string(),
   handle: z.string(),
   displayName: z.string(),

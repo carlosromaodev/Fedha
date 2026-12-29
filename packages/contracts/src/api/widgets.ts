@@ -145,8 +145,9 @@ export const UpdateWireConfig = OverlayWireConfig.omit({ destination: true, hand
 
 /** Estado partilhado pelos widgets W2–W6 (mensagem WS "state"). */
 export const OverlayState = z.object({
+  freeLaunch: z.boolean().optional(),
   goal: z.object({ title: z.string(), current: Kz, target: Kz }).nullable(),
-  ranking: z.array(z.object({ name: z.string(), kz: Kz })),
+  ranking: z.array(z.object({ name: z.string(), kz: Kz, count: z.number().int().optional() })),
   latest: z.array(z.object({ name: z.string(), kz: Kz, text: z.string() })),
   queueSize: z.number().int(),
 });

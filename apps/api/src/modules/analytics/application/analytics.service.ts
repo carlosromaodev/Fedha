@@ -16,14 +16,14 @@ async function sums(ctx: Ctx, streamerId: string | null, since: Date) {
     net: sql<string>`coalesce(sum(${schema.orders.netAmount}), 0)`,
     fee: sql<string>`coalesce(sum(${schema.orders.feeAmount}), 0)`,
     n: sql<string>`count(*)`,
-  }).from(schema.orders).where(and(streamerId ? eq(schema.orders.streamerId, streamerId) : undefined, inArray(schema.orders.status, PAID), gte(schema.orders.paidAt, since)));
+  }).from(schema.orders).where(and(streamerId ? eq(schema.orders.streamerId, streamerId) : undefined, inArray(schema.orders.status, PAID), gte(ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt, since)));
   return { gross: Number(r!.gross), net: Number(r!.net), fee: Number(r!.fee), n: Number(r!.n) };
 }
 
 async function chart(ctx: Ctx, streamerId: string | null, days: number) {
   const since = startOfLuandaDay(new Date(ctx.now().getTime() - (days - 1) * 86400_000));
-  const rows = await ctx.db.select({ paidAt: schema.orders.paidAt, amount: schema.orders.amount, net: schema.orders.netAmount })
-    .from(schema.orders).where(and(streamerId ? eq(schema.orders.streamerId, streamerId) : undefined, inArray(schema.orders.status, PAID), gte(schema.orders.paidAt, since)));
+  const rows = await ctx.db.select({ paidAt: ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt, amount: schema.orders.amount, net: schema.orders.netAmount })
+    .from(schema.orders).where(and(streamerId ? eq(schema.orders.streamerId, streamerId) : undefined, inArray(schema.orders.status, PAID), gte(ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt, since)));
   const out = new Map<string, { day: string; gross: number; net: number; count: number }>();
   for (let i = 0; i < days; i++) {
     const d = luandaDay(new Date(since.getTime() + i * 86400_000 + 3600_000));
@@ -44,14 +44,14 @@ export async function streamerDashboard(ctx: Ctx, s: Streamer, range: "7d" | "14
   const week = new Date(today.getTime() - 6 * 86400_000);
   const month = new Date(today.getTime() - 29 * 86400_000);
   const [t, w, m, bal] = await Promise.all([sums(ctx, s.id, today), sums(ctx, s.id, week), sums(ctx, s.id, month), streamerBalances(ctx.db, s.id)]);
-  const latestRows = await ctx.db.select().from(schema.orders).where(and(eq(schema.orders.streamerId, s.id), inArray(schema.orders.status, [...PAID, "refunded", "refund_pending", "failed"]))).orderBy(desc(schema.orders.paidAt)).limit(8);
+  const latestRows = await ctx.db.select().from(schema.orders).where(and(eq(schema.orders.streamerId, s.id), inArray(schema.orders.status, [...PAID, "refunded", "refund_pending", "failed"]))).orderBy(desc(ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt)).limit(8);
   const alerts: { kind: string; message: string }[] = [];
-  if (s.kycStatus !== "approved") {
+  if (!ctx.env.FREE_LAUNCH && s.kycStatus !== "approved") {
     const got = await receivedGross(ctx, s.id);
     alerts.push({ kind: "kyc", message: s.kycStatus === "pending" ? "A tua verificação está em análise." : `Conclui a verificação para levantar. Recebeste ${got} Kz de ${settings.kycUnverifiedLimit} Kz permitidos sem KYC.` });
   }
   const lastPaid = await ctx.db.query.withdrawals.findFirst({ where: and(eq(schema.withdrawals.streamerId, s.id), eq(schema.withdrawals.status, "paid")), orderBy: desc(schema.withdrawals.paidAt) });
-  if (lastPaid?.paidAt && now.getTime() - lastPaid.paidAt.getTime() < 3 * 86400_000) alerts.push({ kind: "withdrawal", message: `Levantamento ${lastPaid.id} pago.` });
+  if (!ctx.env.FREE_LAUNCH && lastPaid?.paidAt && now.getTime() - lastPaid.paidAt.getTime() < 3 * 86400_000) alerts.push({ kind: "withdrawal", message: `Levantamento ${lastPaid.id} pago.` });
   const outs = ctx.hub.outputsOf(s.id);
   return {
     balances: { available: bal.available, pending: bal.pending, nextReleaseAt: (await nextReleaseAt(ctx, s.id, settings.retentionHours))?.toISOString() ?? null },
@@ -81,7 +81,7 @@ export async function platformOverview(ctx: Ctx) {
     if (["confirmed", "refund_requested", "refunded"].includes(r.status)) b.confirmed += Number(r.n);
   }
   for (const b of Object.values(byMethod)) b.rate = b.total ? Math.round((b.confirmed / b.total) * 1000) / 10 : 0;
-  const [active] = await ctx.db.select({ n: sql<string>`count(distinct ${schema.orders.streamerId})` }).from(schema.orders).where(and(inArray(schema.orders.status, PAID), gte(schema.orders.paidAt, month)));
+  const [active] = await ctx.db.select({ n: sql<string>`count(distinct ${schema.orders.streamerId})` }).from(schema.orders).where(and(inArray(schema.orders.status, PAID), gte(ctx.env.FREE_LAUNCH ? schema.orders.createdAt : schema.orders.paidAt, month)));
   const [refunds] = await ctx.db.select({ n: sql<string>`count(*)`, kz: sql<string>`coalesce(sum(${schema.refunds.amount}),0)` }).from(schema.refunds).where(gte(schema.refunds.createdAt, month));
   const [alerts] = await ctx.db.select({ n: sql<string>`count(*)` }).from(schema.fraudAlerts).where(eq(schema.fraudAlerts.status, "open"));
   const [wd] = await ctx.db.select({ n: sql<string>`count(*)`, kz: sql<string>`coalesce(sum(${schema.withdrawals.amount}),0)` }).from(schema.withdrawals).where(inArray(schema.withdrawals.status, ["requested", "in_review", "approved", "paying"]));

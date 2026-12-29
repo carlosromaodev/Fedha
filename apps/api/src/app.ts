@@ -104,6 +104,12 @@ export async function buildApp(opts: BuildOptions = {}): Promise<{ app: FastifyI
     const o = await db.query.orders.findFirst({ where: (t, { eq }) => eq(t.id, orderId) });
     if (o) await notifyStreamer(ctx, streamerId, "new_message", "Nova mensagem", `${o.donorName} enviou ${formatKz(o.amount)}.`, { orderId });
   });
+  bus.on("order.queued", async ({ orderId, streamerId }) => {
+    await prepareAudio(ctx, orderId);
+    await pushWidgetData(ctx, streamerId);
+    const o = await db.query.orders.findFirst({ where: (t, { eq }) => eq(t.id, orderId) });
+    if (o) await notifyStreamer(ctx, streamerId, "new_message", "Nova mensagem", o.donorName + " enviou uma mensagem.", { orderId });
+  });
   bus.on("order.played", async ({ streamerId }) => pushWidgetData(ctx, streamerId));
   bus.on("order.failed", async ({ streamerId }) => { await publishSnapshot(ctx, streamerId); await pushWidgetData(ctx, streamerId); });
   bus.on("goal.updated", async ({ streamerId }) => pushWidgetData(ctx, streamerId));

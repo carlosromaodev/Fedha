@@ -11,6 +11,7 @@ import "./styles/layouts.css";
 import "./styles/pages.css";
 import "./styles/interaction.css";
 import "./styles/product.css";
+import "./styles/cloud-internal.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

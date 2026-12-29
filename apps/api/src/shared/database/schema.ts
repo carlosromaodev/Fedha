@@ -271,6 +271,7 @@ export const goals = pgTable("goals", {
   streamerId: text("streamer_id").notNull(),
   title: text("title").notNull(),
   target: integer("target").notNull(),
+  unit: text("unit").notNull().default("kz"),
   startsAt: ts("starts_at").notNull().defaultNow(),
   endsAt: ts("ends_at"),
   status: text("status").notNull().default("active"), // active | closed

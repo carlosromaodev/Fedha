@@ -1,0 +1,49 @@
+/* Cloud UI boards: F (espectador), E (workspace), A/C (autenticação e equipa), H (operações).
+   Native layout and data are retained; no artboard fixture is shipped. */
+.shell .content { background: var(--papel); }
+.shell .side { background: var(--verde); padding-inline: 14px; }
+.shell .side nav a { min-height: 42px; height: auto; line-height: 1.35; padding-block: 10px; border-radius: 10px; transition: background .18s ease, color .18s ease; }
+.shell .topbar { background: rgba(255,255,255,.95); backdrop-filter: blur(14px); }
+.shell .page { width: 100%; max-width: 1600px; margin: 0 auto; gap: clamp(14px,2vw,24px); padding-inline: clamp(14px,3vw,36px); }
+.shell .card, .shell .chart-card, .shell .table-wrap, .flow-card { border-radius: 16px; box-shadow: 0 2px 12px rgba(16,32,26,.045); }
+.shell .card { min-width: 0; overflow-wrap: anywhere; }
+.shell .page > h2 { letter-spacing: -.025em; }
+.shell .page .card h2 { line-height: 1.25; letter-spacing: -.02em; }
+.shell .page .grid > * { min-width: 0; }
+.shell .public-link { min-width: 0; overflow-wrap: anywhere; }
+.shell .free-activity { background: var(--verde); color: white; padding: clamp(20px,3vw,34px); }
+.shell .free-activity h2 { color: var(--sinal); font: 600 clamp(36px,6vw,64px) var(--mono); margin: 8px 0; }
+.shell .free-activity a { color: white; }
+.shell .talao, .spectator .talao, .donor-paper .talao { min-width: 0; overflow-wrap: anywhere; }
+.shell .talao .corpo { min-width: 0; }
+.shell .talao .canhoto { flex-shrink: 0; }
+.shell .field, .auth .field, .spectator .field { min-width: 0; }
+.shell .field > input, .shell .field > select, .auth .field > input, .spectator .field > input { max-width: 100%; }
+:where(.shell,.auth,.spectator,.donor-paper) :is(button,a,input,textarea,select):focus-visible { outline: 2px solid var(--verde); outline-offset: 3px; }
+:where(.shell,.auth,.spectator,.donor-paper) button { touch-action: manipulation; }
+@media (max-width:820px) {
+  .shell .mobile-tabs { padding-bottom: max(10px,env(safe-area-inset-bottom)); }
+  .shell .mbar { padding-top: max(12px,env(safe-area-inset-top)); }
+  .shell .page { padding-bottom: 100px; }
+  .shell .topbar, .shell .mbar { min-width: 0; }
+  .shell .mbar b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .shell .m-actions { flex-wrap: wrap; }
+  .shell .card { padding: clamp(12px,4vw,20px); }
+  .shell .table-wrap { max-width: 100%; overscroll-behavior-x: contain; }
+  .shell .talao .canhoto { max-width: 38%; }
+}
+@media (max-width:390px) {
+  .shell .page { padding-inline: 12px; }
+  .spectator .spectator-form { min-width: 0; padding-inline: 12px; }
+  .spectator .spectator-name > div { flex-wrap: wrap; }
+  .donor-paper .flow-card { padding: 16px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :where(.shell .page,.auth .auth-main,.spectator .spectator-form,.donor-paper .flow-card) { animation: cloud-enter .29s cubic-bezier(.2,.7,.2,1) both; }
+  :where(.shell,.auth,.spectator,.donor-paper) .btn-route { transition: transform .18s cubic-bezier(.2,.7,.2,1),background .18s,color .18s,opacity .18s; }
+  :where(.shell,.auth,.spectator,.donor-paper) .btn-route:active:not(:disabled) { transform: scale(.985); }
+}
+@keyframes cloud-enter { from{opacity:.5;transform:translateY(6px)} to{opacity:1;transform:none} }
+@media (prefers-reduced-motion:reduce) {
+  :where(.shell,.auth,.spectator,.donor-paper) *, :where(.shell,.auth,.spectator,.donor-paper) *::before, :where(.shell,.auth,.spectator,.donor-paper) *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
