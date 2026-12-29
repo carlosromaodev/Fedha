@@ -66,3 +66,4 @@
  .shell .mbar b{font-size:clamp(14px,4vw,19px)}
  .shell .mbar .mburger{flex:none}
 }
+@media(max-width:820px){.shell .mbar-alert{margin-left:auto}.shell .mbar-alert+.mburger{margin-left:0}}
