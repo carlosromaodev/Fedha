@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { chargeable } from "../../src/integrations/payments/providers";
+import type { Ctx } from "../../src/shared/context";
 import { PricingConfig } from "@fedha/contracts";
 import { countChars, priceMessage, PLATFORM_MIN_AMOUNT } from "../../src/modules/pricing/domain/pricing";
 import { checkText } from "../../src/modules/filters/domain/filters";
@@ -80,5 +82,20 @@ describe("predefinições do SDD", () => {
       manualReviewAbove: 500_000, newAccountDays: 30, kycUnverifiedLimit: 50_000, donorDailyMaxMessages: 20, donorDailyMaxAmount: 100_000,
       mcxTtlMinutes: 5, referenceTtlMinutes: 60, unplayedRefundDays: 7, unclaimedRefundDays: 90, audioRetentionDays: 30,
     });
+  });
+});
+
+
+describe("bloqueio de pagamentos reais enquanto a liquidação está em avaliação", () => {
+  it("permite somente testes fora de produção, mesmo com credenciais configuradas", () => {
+    const ctx = (provider: string, NODE_ENV: string, PROXYPAY_ENV: string) => ({
+      env: { NODE_ENV, PROXYPAY_ENV, PROXYPAY_API_KEY: "test", PROXYPAY_ENTITY: "test" },
+      gateways: { forMethod: () => ({ name: provider }) },
+    }) as unknown as Ctx;
+    expect(chargeable(ctx("sandbox", "test", "sandbox"), "reference")).toBe(true);
+    expect(chargeable(ctx("sandbox", "production", "sandbox"), "reference")).toBe(false);
+    expect(chargeable(ctx("proxypay", "production", "production"), "reference")).toBe(false);
+    expect(chargeable(ctx("proxypay", "development", "production"), "reference")).toBe(false);
+    expect(chargeable(ctx("proxypay", "development", "sandbox"), "reference")).toBe(true);
   });
 });

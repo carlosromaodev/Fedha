@@ -95,7 +95,9 @@ export class PendingContractGateway implements PaymentGateway {
 /** Métodos que o checkout pode realmente cobrar no ambiente actual. */
 export function chargeable(ctx:Ctx, method:PaymentMethod) {
   const provider=ctx.gateways.forMethod(method).name;
-  if(provider==="sandbox") return ctx.env.NODE_ENV!=="production";
-  if(provider==="proxypay") return !!(ctx.env.PROXYPAY_API_KEY && ctx.env.PROXYPAY_ENTITY) && (ctx.env.NODE_ENV!=="production" || ctx.env.PROXYPAY_ENV==="production");
+  // Bloqueio de lançamento: o contrato de liquidação sem custódia ainda está em avaliação.
+  if (ctx.env.NODE_ENV === "production") return false;
+  if (provider === "sandbox") return true;
+  if (provider === "proxypay") return ctx.env.PROXYPAY_ENV === "sandbox" && !!(ctx.env.PROXYPAY_API_KEY && ctx.env.PROXYPAY_ENTITY);
   return false; // EMIS e AppyPay aguardam a activação dos adaptadores.
 }

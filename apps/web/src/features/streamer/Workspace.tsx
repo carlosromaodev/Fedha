@@ -165,6 +165,14 @@ export function Dashboard() {
       >
         {(d) => (
           <>
+            <div className="m-only fedha-mobile-shortcuts">
+              <div className="m-grid">
+                <Link className="card verde" to="/painel/fila"><span className="eyebrow">Ao vivo</span><b className="big">Fila de mensagens</b></Link>
+                <Link className="card" to="/painel/widgets"><span className="eyebrow">Transmissão</span><b className="big">Widgets e overlay</b></Link>
+                <Link className="card" to="/painel/player"><span className="eyebrow">Escutar</span><b className="big">Abrir Player</b></Link>
+                <Link className="card" to="/painel/historico"><span className="eyebrow">Atividade</span><b className="big">Histórico</b></Link>
+              </div>
+            </div>
             <div className="revenue-grid">
               <section className="chart-card">
                 <span className="eyebrow">Hoje · líquido</span>
