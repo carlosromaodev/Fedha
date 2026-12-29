@@ -19,6 +19,7 @@ const object = (v: unknown): Record<string, unknown> => {
 const tokenPart = (s: string) => object(JSON.parse(Buffer.from(s, "base64url").toString("utf8")));
 const bounded = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 512;
 const integer = (v: unknown): v is number => Number.isSafeInteger(v);
+const isoTimestamp = (v: unknown): v is string => bounded(v) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(v);
 export const muthEnabled = (ctx: Ctx) => ctx.env.MUTH_OIDC_ENABLED;
 
 export async function cleanupMuthRequests(ctx: Ctx) {
@@ -82,13 +83,15 @@ export async function verifyMuthIdToken(idToken: unknown, audience: string, nonc
       !integer(c.exp) || c.exp <= now || !integer(c.iat) || c.iat > now + 60 ||
       c.exp <= c.iat || c.exp - c.iat > 900 || (c.nbf !== undefined && (!integer(c.nbf) || c.nbf > now + 60))) throw invalid();
     if (c.at_hash !== undefined && (typeof accessToken !== "string" || c.at_hash !== createHash("sha256").update(accessToken).digest().subarray(0,16).toString("base64url"))) throw invalid();
+    // The minimized, signed MUTH claim is affirmative only when verified is explicitly true.
+    // A signed subject can still authenticate without proof, but cannot confer financial KYC.
     // Never persist raw BI/name/portrait/ID token. A sandbox proof is never accepted as real.
     const proof = c.muth_verified_identity ? object(c.muth_verified_identity) : null;
     if (c.sandbox === true || proof?.sandbox === true) throw invalid();
     let identityRef: string | null = null, identityVerifiedAt: Date | null = null;
-    if (proof && bounded(c.user_ref) && proof.document_type === "bi" && bounded(proof.verified_at)) {
+    if (proof?.verified === true && bounded(c.user_ref) && proof.document_type === "bi" && isoTimestamp(proof.verified_at)) {
       const when = new Date(proof.verified_at);
-      if (!Number.isNaN(when.getTime()) && when.getTime() <= nowMs + 60_000) {
+      if (Number.isFinite(when.getTime()) && when.getTime() > 0 && when.getTime() <= nowMs + 60_000) {
         identityRef = c.user_ref; identityVerifiedAt = when;
       }
     }

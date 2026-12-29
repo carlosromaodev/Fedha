@@ -22,7 +22,7 @@ let exchanges = 0;
 const body = { displayName: "Pessoa Teste", handle: "pessoa_teste", email: "pessoa@example.test", phone: "923555019", password: "SenhaTeste123", birthDate: "1995-01-01", acceptTerms: true };
 beforeAll(async () => {
   built = await buildApp({ logger: false, now: () => new Date(now), env: {
-    NODE_ENV: "test", DATABASE_URL: "memory://", TTS_PROVIDER: "mock", JOBS_ENABLED: "false",
+    NODE_ENV: "test", DATABASE_URL: "memory://", TTS_PROVIDER: "mock", JOBS_ENABLED: "false", FREE_LAUNCH: "true",
     PUBLIC_WEB_URL: origin, MUTH_OIDC_ENABLED: "true", MUTH_OIDC_CLIENT_ID: client,
     MUTH_OIDC_CLIENT_SECRET: "fake-only", MUTH_OIDC_REDIRECT_URI: callback, MUTH_OIDC_RETURN_URL: origin + "/auth/muth/complete",
   }});
@@ -39,8 +39,10 @@ beforeAll(async () => {
     return new Response(JSON.stringify({ access_token: access, id_token: idToken({
       ...payload, sub: subject, nonce: authorize.searchParams.get("nonce"),
       at_hash: createHash("sha256").update(access).digest().subarray(0,16).toString("base64url"),
-      muth_verified_identity: { name: "Never retained", document_number: "FAKE-DO-NOT-STORE", document_type: "bi", verified_at: new Date(now).toISOString() },
-      user_ref: "fake-partner-ref",
+      ...(authorize.searchParams.get("scope")?.includes("muth.verified_identity") ? {
+        muth_verified_identity: { verified: true, document_type: "bi", verified_at: new Date(now).toISOString() },
+        user_ref: "fake-pairwise-partner-ref",
+      } : {}),
     }) }));
   });
 }, 30_000);
@@ -64,6 +66,25 @@ it("strictly verifies signed claims, rejects issuer/aud/nonce/expiry/algorithm/s
   await expect(call(payload,{alg:"HS256"})).rejects.toThrow();
   await expect(verifyMuthIdToken(idToken(payload).replace(/.$/,"!"),client,"nonce",now,mockJwks)).rejects.toThrow();
 });
+it("accepts only affirmative minimal signed identity proof and never interprets missing or false proof as verified", async () => {
+  const checked = (claims: Record<string, unknown>) => verifyMuthIdToken(idToken(claims), client, "nonce", now, mockJwks);
+  const verifiedAt = new Date(now).toISOString();
+  const proof = { verified: true, document_type: "bi", verified_at: verifiedAt };
+  const claims = { ...payload, muth_verified_identity: proof, user_ref: "pairwise-synthetic-ref" };
+  expect(await checked(claims)).toEqual({ subject: payload.sub, identityRef: "pairwise-synthetic-ref", identityVerifiedAt: new Date(verifiedAt) });
+  for (const invalidProof of [
+    { ...proof, verified: false }, { document_type: "bi", verified_at: verifiedAt },
+    { ...proof, verified: "true" }, { ...proof, document_type: "passport" },
+    { ...proof, verified_at: "invalid" }, { ...proof, verified_at: "2026" },
+    { ...proof, verified_at: new Date(now + 120000).toISOString() },
+  ]) expect(await checked({ ...claims, muth_verified_identity: invalidProof })).toEqual({ subject: payload.sub, identityRef: null, identityVerifiedAt: null });
+  expect(await checked({ ...claims, user_ref: "" })).toEqual({ subject: payload.sub, identityRef: null, identityVerifiedAt: null });
+  // Any extraneous legacy fields are ignored, even when explicitly present in a signed claim.
+  expect(await checked({ ...claims, muth_verified_identity: { ...proof, name: "synthetic-only", document_number: "FAKE-DO-NOT-STORE" } })).toEqual({ subject: payload.sub, identityRef: "pairwise-synthetic-ref", identityVerifiedAt: new Date(verifiedAt) });
+  await expect(checked({ ...claims, muth_verified_identity: { ...proof, sandbox: true } })).rejects.toThrow();
+  await expect(checked({ ...claims, sandbox: true })).rejects.toThrow();
+});
+
 it("registers explicitly, consumes state once, stores only minimized references, logs in linked subject", async () => {
   const f = await begin("signup");
   const bad = await built.app.inject({url:callbackUrl(f.state), headers:{cookie:"__Host-fedha_muth=" + "a".repeat(43)}});
@@ -82,10 +103,12 @@ it("registers explicitly, consumes state once, stores only minimized references,
   expect(created.json().accessToken).toBeTruthy();
   const rows = await built.ctx.db.select().from(schema.muthIdentities);
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({subject:payload.sub,identityRef:"fake-partner-ref",userId:created.json().user.id});
-  expect(JSON.stringify(rows)).not.toContain("FAKE-DO-NOT-STORE");
+  expect(rows[0]).toMatchObject({subject:payload.sub,identityRef:"fake-pairwise-partner-ref",userId:created.json().user.id});
+  expect(Object.keys(rows[0]!).sort()).toEqual(["identityRef","identityVerifiedAt","linkedAt","subject","userId"].sort());
   expect(JSON.stringify(rows)).not.toContain("fake-access-token");
   expect(created.json().user.streamer.kycStatus).toBe("not_started");
+  const publicProfile = await built.app.inject({url:"/v1/public/streamers/"+body.handle});
+  expect(publicProfile.json()).toMatchObject({verified:true,freeLaunch:true,methods:[]});
   const g = await begin("login");
   await built.app.inject({url:callbackUrl(g.state),headers:{cookie:g.cookie}});
   const login = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:g.cookie}});
@@ -107,9 +130,12 @@ it("rejects unknown subject (no email match or automatic linking) and cross-orig
 
 it("links only an explicitly reauthenticated existing account, preserves 2FA, and unlinks", async () => {
   subject = "linked-second-subject";
-  const created = await built.app.inject({method:"POST",url:"/v1/auth/register",payload:{...body,handle:"pessoa_dois",email:"two@example.test",phone:"923555020"}});
+  const created = await built.app.inject({method:"POST",url:"/v1/auth/register",payload:{...body,handle:"pessoa_dois",email:"two@example.test",phone:"923555020",verified:true,muth_verified_identity:{verified:true,document_type:"bi",verified_at:new Date(now).toISOString()},user_ref:"untrusted-client-ref"}});
   expect(created.statusCode,created.body).toBe(201);
   const account = created.json();
+  expect(account.user.streamer.kycStatus).toBe("not_started");
+  const unauthenticatedProof=await built.app.inject({url:"/v1/public/streamers/pessoa_dois"});
+  expect(unauthenticatedProof.json().verified).toBe(false);
   const headers = {origin, authorization:"Bearer " + account.accessToken};
   const denied = await built.app.inject({method:"POST",url:"/v1/auth/muth/start",headers,payload:{intent:"link",currentPassword:"wrong"}});
   expect(denied.statusCode).toBe(401);
