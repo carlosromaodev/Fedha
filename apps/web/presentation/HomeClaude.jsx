@@ -1418,13 +1418,11 @@ export default class HomeClaude extends React.Component {
     }, "Consultar um pedido · em breve"), h("span", {
       "aria-disabled": "true",
       "className": "preview-disabled"
-    }, "Regras de conteúdo · em breve"), h("span", {
-      "aria-disabled": "true",
-      "className": "preview-disabled"
-    }, "Termos · em breve"), h("span", {
-      "aria-disabled": "true",
-      "className": "preview-disabled"
-    }, "Privacidade · em breve"), h("span", {
+    }, "Regras de conteúdo · em breve"), h("a", {
+      "href": "/termos"
+    }, "Termos de utilização"), h("a", {
+      "href": "/privacidade"
+    }, "Privacidade"), h("span", {
       "aria-disabled": "true",
       "className": "preview-disabled"
     }, "Suporte · em breve")), h("p", {

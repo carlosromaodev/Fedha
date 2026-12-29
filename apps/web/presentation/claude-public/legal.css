@@ -1,0 +1,35 @@
+/* Public documents use the approved 95dc1c4 lockup; no scripts or external fonts. */
+:root { color-scheme:light; --green:#0e5640; --ink:#10201a; --muted:#3b5248; --line:#dde5df; --signal:#c9f25c; --paper:#f4f6f2; }
+* { box-sizing:border-box }
+html { scroll-behavior:auto }
+body { margin:0; background:white; color:var(--ink); font:400 16px/1.7 Sora,system-ui,sans-serif }
+img { max-width:100% }
+a { color:var(--green); text-underline-offset:.22em; overflow-wrap:anywhere }
+a:focus-visible { outline:3px solid var(--green); outline-offset:4px; border-radius:4px }
+.skip { position:absolute; top:8px; left:8px; transform:translateY(-150%); background:white; padding:10px 16px; z-index:4 }
+.skip:focus { transform:translateY(0) }
+.bar { background:var(--green); color:white }
+.bar-inner { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; max-width:1040px; margin:auto; padding:18px clamp(20px,5vw,56px) }
+.logo { display:inline-flex; align-items:center; gap:.21em; font-size:22px; line-height:1; letter-spacing:-.07em; white-space:nowrap; color:inherit; text-decoration:none; min-height:44px }
+.logo-icon { width:1em;height:1em;font-size:1.46982em;background:var(--signal); flex:none; mask:url(/claude-assets/877f0ca6-e688-414d-86ec-250ebcc01c7d.svg) center/contain no-repeat; -webkit-mask:url(/claude-assets/877f0ca6-e688-414d-86ec-250ebcc01c7d.svg) center/contain no-repeat }
+.logo b { font-weight:600 }
+.logo-live { font-size:calc(1em * 11 / 27); font-weight:400;letter-spacing:.08em;margin-left:.26em;line-height:1 }
+.bar nav { display:flex; flex-wrap:wrap; align-items:center; gap:2px 20px; font-size:13px }
+.bar nav a { color:white; display:inline-flex; min-height:44px; align-items:center; text-decoration:none }
+.bar nav a[aria-current] { color:var(--signal); text-decoration:underline }
+.bar a:focus-visible { outline-color:var(--signal) }
+main { max-width:920px; margin:0 auto; padding:clamp(38px,6vw,72px) clamp(20px,5vw,56px) 72px }
+.eyebrow { text-transform:uppercase; color:var(--green); font:500 12px/1.4 'IBM Plex Mono',monospace; letter-spacing:.1em; margin:0 0 10px }
+h1 { margin:0; font-size:clamp(31px,5vw,48px); font-weight:600; line-height:1.14; letter-spacing:-.055em }
+.lead { color:var(--muted); font-size:clamp(15px,2vw,18px); max-width:65ch; margin:16px 0 22px }
+.status { border-left:3px solid var(--green); padding:14px 16px; background:var(--paper); border-radius:0 10px 10px 0; margin:0 0 42px; font-size:14px; color:var(--ink) }
+section { margin:0 0 34px }
+h2 { font-size:20px; line-height:1.4; letter-spacing:-.025em; margin:0 0 10px; font-weight:600 }
+p { margin:0 0 14px }
+ul { padding-left:24px;margin:8px 0 14px }
+li { margin:0 0 8px }
+footer { border-top:1px solid var(--line); background:var(--paper); }
+.footer-inner { max-width:920px; margin:auto; padding:24px clamp(20px,5vw,56px); font-size:13px; color:var(--muted) }
+.footer-inner p { margin:0 0 7px }
+@media(max-width:480px){.bar-inner { gap:0; }.bar nav{width:100%;gap:0 20px}.status{margin-bottom:30px}}
+@media print { .bar nav,.skip{display:none} .bar{background:white;color:var(--ink)} .logo-icon{background:var(--ink)} main{padding:0} footer{background:white} section {break-inside:avoid} @page{size:A4;margin:30mm 20mm 20mm 30mm}}

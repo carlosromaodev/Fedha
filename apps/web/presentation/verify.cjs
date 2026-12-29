@@ -4,7 +4,7 @@ const dist=path.resolve(__dirname,'dist');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml','.txt':'text/plain'};
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'); if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end();}
- const file=path.join(dist,u.pathname==='/'?'index.html':u.pathname);
+ const file=path.join(dist,u.pathname==='/'?'index.html':u.pathname==='/privacidade'?'privacidade.html':u.pathname==='/termos'?'termos.html':u.pathname);
  if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('Not Found');}
  res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res);
 });
@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
    await p.goto(base+'/',{waitUntil:'networkidle'});
    await p.getByRole('heading',{name:'Dinheiro que se ouve.'}).waitFor();
    if(process.env.PRESENTATION_QA_OUTPUT) await p.screenshot({path:path.join(process.env.PRESENTATION_QA_OUTPUT,'fedha-new-'+width+'.png'),animations:'disabled'});
-   assert.equal(await p.locator('a:not([href^="#"])').count(),0,'External/operational anchor');
+   assert.deepEqual(await p.locator('a:not([href^="#"])').evaluateAll(a=>a.map(e=>e.getAttribute('href')).sort()),['/privacidade','/termos'],'Only approved legal links');
    assert.equal(await p.locator('footer form :is(input,button):not(:disabled)').count(),0,'Footer operational');
    assert.equal(await p.locator('iframe').count(),0,'No linked page iframes');
    const metrics=await p.evaluate(()=>({vw:innerWidth,sw:document.documentElement.scrollWidth,bw:document.body.scrollWidth, fonts:document.fonts.check('600 20px Sora')}));
