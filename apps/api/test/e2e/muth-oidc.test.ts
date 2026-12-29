@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app";
 import { eq } from "drizzle-orm";
 import { schema } from "../../src/shared/database/client";
+import { loadEnv } from "../../src/shared/config/env";
 import { MUTH_ISSUER, verifyMuthIdToken } from "../../src/modules/auth/application/muth-oidc";
 const origin = "https://fedha.test", client = "fedha-test", callback = origin + "/v1/auth/muth/callback";
 const now = Date.now(), seconds = Math.floor(now / 1000);
@@ -157,4 +158,28 @@ it("links only an explicitly reauthenticated existing account, preserves 2FA, an
   const unlink = await built.app.inject({method:"DELETE",url:"/v1/auth/muth/connection",headers,payload:{currentPassword:body.password}});
   expect(unlink.json()).toEqual({linked:false});
   expect((await built.ctx.db.select().from(schema.muthIdentities)).length).toBe(1);
+});
+
+it("sandbox-only staging requires explicit guarded settings and rejects normal production", () => {
+  const env = {
+    NODE_ENV: "production", DEPLOYMENT_ENV: "staging", FREE_LAUNCH: "true",
+    DATABASE_URL: "postgresql://fedha:synthetic@db:5432/fedha", JWT_SECRET: "fake-secret-only-in-test-fixtures", ENCRYPTION_KEY: "a".repeat(64),
+    SMS_PROVIDER: "http", SMS_HTTP_URL: "http://127.0.0.1:9/disabled", EMAIL_PROVIDER: "console", WHATSAPP_PROVIDER: "console",
+    PUBLIC_WEB_URL: "https://app.fedha.live", MUTH_OIDC_ENABLED: "true", MUTH_OIDC_SANDBOX_ONLY: "true",
+    MUTH_OIDC_CLIENT_ID: "app-16dc38e4cdbda328", MUTH_OIDC_CLIENT_SECRET: "fake-only",
+    MUTH_OIDC_REDIRECT_URI: "https://app.fedha.live/v1/auth/muth/callback", MUTH_OIDC_RETURN_URL: "https://app.fedha.live/auth/muth/complete",
+  };
+  expect(loadEnv(env).MUTH_OIDC_SANDBOX_ONLY).toBe(true);
+  for (const extra of [{DEPLOYMENT_ENV:"production"},{FREE_LAUNCH:"false"},{MUTH_OIDC_CLIENT_ID:"wrong"},{DATABASE_URL:"postgresql://fedha:test@other/fedha"},{DEV_EXPOSE_OTP:"true"},{SMS_HTTP_URL:"https://real-provider.example.test"}]) {
+    expect(() => loadEnv({...env,...extra})).toThrow();
+  }
+});
+it("only accepts signed affirmative sandbox marker with pinned client, never records identity proof", async () => {
+  const aud = "app-16dc38e4cdbda328";
+  const call = (c:Record<string,unknown>, a=aud, enabled=true) => verifyMuthIdToken(idToken({...payload,aud,...c}),a,"nonce",now,mockJwks,undefined,enabled);
+  const proof = {sandbox:true, verified:true, document_type:"bi", verified_at:new Date(now).toISOString()};
+  expect(await call({muth_verified_identity:proof,user_ref:"synthetic-ref"})).toEqual({subject:payload.sub,identityRef:null,identityVerifiedAt:null});
+  for (const c of [{},{sandbox:true},{muth_verified_identity:{sandbox:false}},{muth_verified_identity:{verified:true}}]) await expect(call(c)).rejects.toThrow();
+  await expect(call({muth_verified_identity:proof},aud,false)).rejects.toThrow();
+  await expect(call({aud:"wrong",muth_verified_identity:proof},"wrong")).rejects.toThrow();
 });

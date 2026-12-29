@@ -37,7 +37,7 @@ export async function startMuth(ctx: Ctx, intent: Intent, local?: { userId: stri
   const uri = new URL(MUTH_ISSUER + "/oauth/authorize");
   uri.search = new URLSearchParams({
     client_id: ctx.env.MUTH_OIDC_CLIENT_ID!, redirect_uri: ctx.env.MUTH_OIDC_REDIRECT_URI!,
-    response_type: "code", scope: intent === "login" ? "openid" : "openid muth.verified_identity",
+    response_type: "code", scope: intent === "login" && !ctx.env.MUTH_OIDC_SANDBOX_ONLY ? "openid" : "openid muth.verified_identity",
     state, nonce, code_challenge: hash(verifier), code_challenge_method: "S256",
     ...(intent === "login" ? {} : { prompt: "consent" }),
   }).toString();
@@ -56,7 +56,7 @@ async function json(endpoint: string, options: RequestInit, fetcher: typeof fetc
 }
 
 /** Validate using live issuer JWKS, never using untrusted JWT claims before signature verification. */
-export async function verifyMuthIdToken(idToken: unknown, audience: string, nonce: string, nowMs: number, fetcher: typeof fetch = fetch, accessToken?: unknown): Promise<MuthBinding> {
+export async function verifyMuthIdToken(idToken: unknown, audience: string, nonce: string, nowMs: number, fetcher: typeof fetch = fetch, accessToken?: unknown, sandboxOnly = false): Promise<MuthBinding> {
   try {
     if (typeof idToken !== "string" || idToken.length > 20_000) throw invalid();
     const parts = idToken.split(".");
@@ -87,6 +87,12 @@ export async function verifyMuthIdToken(idToken: unknown, audience: string, nonc
     // A signed subject can still authenticate without proof, but cannot confer financial KYC.
     // Never persist raw BI/name/portrait/ID token. A sandbox proof is never accepted as real.
     const proof = c.muth_verified_identity ? object(c.muth_verified_identity) : null;
+    if (sandboxOnly) {
+      // MUTH 46ba179 emits sandbox:true in the signed proof only when the identity scope is requested.
+      // The test pairwise subject may authenticate, but identity proof is never recorded or recognised.
+      if (audience !== "app-16dc38e4cdbda328" || proof?.sandbox !== true) throw invalid();
+      return { subject: c.sub, identityRef: null, identityVerifiedAt: null };
+    }
     if (c.sandbox === true || proof?.sandbox === true) throw invalid();
     let identityRef: string | null = null, identityVerifiedAt: Date | null = null;
     if (proof?.verified === true && bounded(c.user_ref) && proof.document_type === "bi" && isoTimestamp(proof.verified_at)) {
@@ -112,7 +118,7 @@ export async function finishMuthCallback(ctx: Ctx, browser: string, state: strin
     });
     const secret = Buffer.from(encodeURIComponent(ctx.env.MUTH_OIDC_CLIENT_ID!) + ":" + encodeURIComponent(ctx.env.MUTH_OIDC_CLIENT_SECRET!)).toString("base64");
     const response = await json("/oauth/token", { method: "POST", headers: { Authorization: "Basic " + secret, "Content-Type": "application/x-www-form-urlencoded" }, body }, fetcher);
-    const claims = await verifyMuthIdToken(response.id_token, ctx.env.MUTH_OIDC_CLIENT_ID!, request.nonce, ctx.now().getTime(), fetcher, response.access_token);
+    const claims = await verifyMuthIdToken(response.id_token, ctx.env.MUTH_OIDC_CLIENT_ID!, request.nonce, ctx.now().getTime(), fetcher, response.access_token, ctx.env.MUTH_OIDC_SANDBOX_ONLY);
     if (request.intent === "login") { claims.identityRef = null; claims.identityVerifiedAt = null; }
     await ctx.db.update(schema.muthOauthRequests).set({ ...claims, status: "ready", verifierEnc: null }).where(eq(schema.muthOauthRequests.id, request.id));
   } catch {
