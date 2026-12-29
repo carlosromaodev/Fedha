@@ -117,6 +117,14 @@ function Recording({
     </div>
   );
 }
+/** Local random sender id, not derived from hardware or identity, for rate limits and moderation. */
+function localSenderId(): string | undefined {
+  try {
+    const key="fedha.sender.v1"; const existing=localStorage.getItem(key);
+    if(existing)return existing;
+    const created=crypto.randomUUID(); localStorage.setItem(key,created);return created;
+  }catch{return undefined;}
+}
 function Composer({ s }: { s: PublicStreamer }) {
   const nav = useNavigate(),
     p = s.pricing;
@@ -189,6 +197,7 @@ function Composer({ s }: { s: PublicStreamer }) {
       audioUploadId,
       donorName: String(data.get("name") ?? ""),
       anonymous: anon,
+      ...(free?{deviceId:localSenderId()}:{}),
       acceptTerms: data.has("terms"),
       ...(free && data.get("phone") ? { phone: String(data.get("phone")) } : {}),
     });
