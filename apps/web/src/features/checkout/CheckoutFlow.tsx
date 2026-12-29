@@ -13,7 +13,7 @@ import type {
   PaymentMethod,
   PlatformInfo,
 } from "@fedha/contracts";
-import { Mic, Play } from "lucide-react";
+import { Mic, Play, Square, Check, Radio, Clock3, CircleAlert, ArrowUpRight, MessageCircle, AudioLines, Copy, RotateCcw, Search } from "lucide-react";
 import { api, API_URL, orderEvents } from "../../shared/api/client";
 import {
   change,
@@ -39,9 +39,11 @@ const status: Record<OrderView["status"], string> = {
 };
 function Recording({
   onFile,
+  onReset,
   max,
 }: {
   onFile: (file: Blob, ms: number) => void;
+  onReset: () => void;
   max: number;
 }) {
   const rec = useRef<MediaRecorder | null>(null),
@@ -49,7 +51,10 @@ function Recording({
     mounted = useRef(true);
   const [recording, setRecording] = useState(false),
     [err, setErr] = useState(""),
-    [url, setUrl] = useState("");
+    [url, setUrl] = useState(""),
+    [elapsed, setElapsed] = useState(0), [starting,setStarting]=useState(false);
+  const startedAt=useRef(0);
+  useEffect(()=>{if(!recording)return;const tick=setInterval(()=>setElapsed(Math.min(max,Math.floor((Date.now()-startedAt.current)/1000))),200);return ()=>clearInterval(tick);},[recording,max]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -66,7 +71,7 @@ function Recording({
   );
   async function start() {
     try {
-      setErr("");
+      setErr(""); setStarting(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!mounted.current) {
         stream.getTracks().forEach((t) => t.stop());
@@ -75,7 +80,7 @@ function Recording({
       const r = new MediaRecorder(stream),
         chunks: Blob[] = [];
       rec.current = r;
-      const start = Date.now();
+      const start = Date.now(); startedAt.current=start; setElapsed(0); setUrl(""); onReset();
       r.ondataavailable = (e) => chunks.push(e.data);
       r.onstop = () => {
         clearTimeout(timer.current);
@@ -95,19 +100,19 @@ function Recording({
       setErr(
         "Não foi possível abrir o microfone. Confirma a permissão no navegador.",
       );
-    }
+    } finally { if(mounted.current)setStarting(false); }
   }
+  const clock=(n:number)=>"00:"+String(n).padStart(2,"0");
   return (
-    <div className="stack">
-      <button
-        type="button"
-        className="btn"
-        onClick={() => (recording ? rec.current?.stop() : void start())}
-      >
-        <Mic size={16} />
-        {recording ? "Terminar gravação" : "Gravar a minha voz"}
+    <div className="recording-studio" data-recording={recording}>
+      <span className="spectator-caption">{url?"Gravação pronta":"A tua voz, na live"}</span>
+      <div className="recording-time" aria-live="off">{clock(elapsed)} <small>/ {clock(max)}</small></div>
+      <div className="recording-wave" aria-hidden="true">{Array.from({length:28},(_,i)=><i key={i} style={{"--bar":`${25+((i*13)%42)}px`,"--delay":`${i*32}ms`} as React.CSSProperties}/>)}</div>
+      <button type="button" className="recording-control" disabled={starting} onClick={() => (recording ? rec.current?.stop() : void start())} aria-label={recording?"Terminar gravação":url?"Gravar novamente":"Gravar a minha voz"}>
+        {recording?<Square size={23} fill="currentColor"/>:url?<RotateCcw size={25}/>:<Mic size={26}/>}
       </button>
-      {url && <audio src={url} controls />}
+      <strong>{starting?"A abrir o microfone…":recording?"A gravar · toca para parar":url?"Ouve antes de enviar":"Toca para gravar"}</strong>
+      {url && <audio src={url} controls aria-label="Ouvir gravação"/>}
       {err && <p role="alert">{err}</p>}
     </div>
   );
@@ -201,11 +206,19 @@ function Composer({ s }: { s: PublicStreamer }) {
   const voiceChoices = premiumSelected ? premiums : s.voices.filter(v => !v.premium);
   return (
     <div className="spectator">
-      <header className="spectator-head">
+      <header className="spectator-head" data-banner={!!s.bannerUrl}>
+        {s.bannerUrl && <img className="spectator-banner" src={s.bannerUrl} alt="" />}
         <div className="spectator-avatar">{s.avatarUrl ? <img src={s.avatarUrl} alt="" /> : s.displayName.slice(0, 1)}</div>
-        <div className="spectator-identity"><h1>{s.displayName}</h1><span>{s.platform} · {s.isLive ? "Ao vivo" : "Offline"}</span></div>
+        <div className="spectator-identity"><h1>{s.displayName}{s.verified && <span className="spectator-verified" title="Identidade verificada"><Check size={14}/></span>}</h1><span className="spectator-live"><i aria-hidden="true" data-live={s.isLive}/>{s.platform ? s.platform+" · " : ""}{s.isLive ? "Ao vivo" : "Offline"}</span></div>
         <Logo /><span className="spectator-mobile-platform">{s.platform}</span>
       </header>
+      {(s.bio || Object.keys(s.socials).length>0) && <section className="spectator-profile" aria-label="Sobre o streamer">
+        <div><span className="spectator-caption">Sobre o streamer</span>{s.bio&&<p>{s.bio}</p>}</div>
+        <div className="spectator-socials">{Object.entries(s.socials).filter(([,v])=>!!v).map(([key,value])=>{
+          let url: string|null=null;try{const u=new URL(value);if(u.protocol==="https:")url=u.href;}catch{}
+          return url?<a key={key} href={url} target="_blank" rel="noopener noreferrer"><span>{key}</span><ArrowUpRight size={13}/></a>:<span key={key} title={key}>{key} · {value}</span>;
+        })}</div>
+      </section>}
       <div className="spectator-layout">
         <aside className="spectator-feed">
           <span className="spectator-caption">{latest ? "Última mensagem na live" : "Na live"}</span>
@@ -214,19 +227,20 @@ function Composer({ s }: { s: PublicStreamer }) {
           </div>
           {recent.length > 1 && <span className="spectator-caption">Mensagens anteriores</span>}
           {recent.slice(1).map(m => <Talao key={m.id} name={m.donorName} value={m.amount === 0 ? "Grátis" : m.amount} text={m.text ?? "Mensagem de voz"} />)}
-          {s.bio && <p>{s.bio}</p>}
+
           {s.goal && <section><h3>{s.goal.title}</h3><progress value={s.goal.current} max={s.goal.target}/><p>{s.goal.unit==="messages"?s.goal.current+" / "+s.goal.target+" mensagens":kz(s.goal.current)+" / "+kz(s.goal.target)}</p></section>}
         </aside>
         <form className="spectator-form" onSubmit={e => { e.preventDefault(); order.mutate(new FormData(e.currentTarget)); }}>
           {s.acceptMessage && <p className="aviso">{s.acceptMessage}</p>}
-          <div className="seg">
+          <div className="composer-lede"><span className="spectator-caption">Como queres participar?</span><h2>Faz-te ouvir.</h2><p>{free?"Envia uma mensagem gratuitamente para a comunidade do "+s.displayName+".":"Escolhe uma mensagem para a live."}</p></div>
+          <div className="seg" role="group" aria-label="Tipo de mensagem">
             {p.textEnabled && (
               <button
                 type="button"
                 className={kind === "text" ? "on" : ""}
                 onClick={() => setKind("text")}
               >
-                Texto
+                <MessageCircle size={16}/> Texto
               </button>
             )}
             {p.audioEnabled && (
@@ -235,7 +249,7 @@ function Composer({ s }: { s: PublicStreamer }) {
                 className={kind === "audio" ? "on" : ""}
                 onClick={() => setKind("audio")}
               >
-                Áudio gravado
+                <AudioLines size={16}/> Áudio gravado
               </button>
             )}
           </div>
@@ -258,6 +272,7 @@ function Composer({ s }: { s: PublicStreamer }) {
                   placeholder="Manda um salve à malta…"
                 />
               </Field>
+              <small className="spectator-helper">Links, emails e telefones não passam. Confirma a mensagem antes de enviar.</small>
               {!free && <div className="spectator-tiers">{p.textTiers.map((t,i) => <div key={t.maxChars} data-active={count > (p.textTiers[i-1]?.maxChars ?? 0)}><b>{kz(t.price)}</b><small>{(p.textTiers[i-1]?.maxChars ?? 0)+1}–{t.maxChars}</small></div>)}</div>}
               {p.effectsEnabled && sounds.length > 0 && <>
                 <label className="spectator-option"><input className="spectator-switch" type="checkbox" checked={!!effect} onChange={e => setEffect(e.target.checked ? sounds[0].id : "")}/>Efeito sonoro {!free && <small>+{kz(p.effectPrice)}</small>}</label>
@@ -268,24 +283,14 @@ function Composer({ s }: { s: PublicStreamer }) {
             </>
           ) : (
             <>
-              <Field label="Duração">
-                <select
-                  value={tier}
-                  onChange={(e) => {
-                    setTier(Number(e.target.value));
-                    setFile(null);
-                  }}
-                >
-                  {p.audioTiers.map((t) => (
-                    <option key={t.seconds} value={t.seconds}>
-                      {t.seconds} s{!free && " · " + kz(t.price)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <fieldset className="spectator-duration"><legend className="spectator-caption">Escolhe a duração</legend><div className="duration-options">{p.audioTiers.map(t=><label key={t.seconds} data-selected={tier===t.seconds}>
+                <input type="radio" name="duration" checked={tier===t.seconds} onChange={()=>{setTier(t.seconds);setFile(null);}} />
+                <strong>Até {t.seconds} s</strong>{!free&&<small>{kz(t.price)}</small>}
+              </label>)}</div></fieldset>
               <Recording
                 key={tier}
                 max={tier}
+                onReset={()=>setFile(null)}
                 onFile={(blob, ms) => setFile({ blob, ms })}
               />
             </>
@@ -300,7 +305,7 @@ function Composer({ s }: { s: PublicStreamer }) {
               Prioridade na fila {!free && <small>+{kz(p.priorityPrice)}</small>}
             </label>
           )}
-          {free && <Field label="Telemóvel (opcional, para consultar a mensagem)"><input type="tel" name="phone" placeholder="9XX XXX XXX" /></Field>}
+          {free && <Field label="Telemóvel · opcional"><input type="tel" name="phone" placeholder="9XX XXX XXX" autoComplete="tel" /><small className="spectator-helper">Permite consultar o pedido mais tarde.</small></Field>}
           <label className="spectator-terms">
             <input type="checkbox" required name="terms" /> Aceito as condições
             de envio.
@@ -314,6 +319,7 @@ function Composer({ s }: { s: PublicStreamer }) {
           <footer className="spectator-foot">
             {kind==="text" && <><button className="spectator-preview" type="button" disabled={!text.trim() || !!error} onClick={()=>preview.current?.play().catch(()=>setError("Não foi possível ouvir a prévia."))}><Play size={16}/> Ouvir como vai soar</button><audio ref={preview} preload="none" src={text.trim() ? API_URL+"/v1/public/tts-preview?"+new URLSearchParams({text,voiceId:voice,handle:s.handle}) : undefined}/></>}
           <RouteButton
+            tone="sinal"
             value={free ? undefined : quote?.total}
             disabled={
               !enabled ||
@@ -342,7 +348,10 @@ export function DonorPage() {
   ) : (
     <div className="pub-main">
       <Logo />
-      <Feedback error={q.error} pending={q.isPending} />
+      {q.isPending?<section className="donor-skeleton" aria-busy="true" role="status"><span className="sr-only">A carregar</span>{Array.from({length:4},(_,i)=><i key={i}/>)}</section>:<section className="donor-unavailable">
+        <span className="donor-state-icon"><Search size={30}/></span><h1>{q.error?.message?.includes("404")?"Não conhecemos este nome.":"Não conseguimos abrir esta página."}</h1>
+        <p>Confirma o endereço ou tenta novamente.</p><Feedback error={q.error}/><button className="btn verde" onClick={()=>void q.refetch()}>Tentar de novo</button><Link to="/">Voltar ao início</Link>
+      </section>}
     </div>
   );
 }
@@ -451,6 +460,12 @@ export function ReceiptPage() {
   useEffect(() => orderEvents(id!, () => { void refetch(); }), [id, refetch]);
   const o = q.data,
     pay = o?.payment;
+  const [copied,setCopied]=useState(false);
+  const copyId=async()=>{if(!o)return;try{await navigator.clipboard.writeText(o.id);setCopied(true);}catch{setCopied(false);}};
+  const good=o&&["queued","playing","played"].includes(o.status);
+  const terminal=o&&["expired","failed","payment_failed","refunded"].includes(o.status);
+  const timeLabel=(x:string)=>new Date(x).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"});
+  const waitLabel=o?.estimatedWaitSeconds!=null?(o.estimatedWaitSeconds<60?"Menos de 1 min":`~${Math.ceil(o.estimatedWaitSeconds/60)} min`):"A aguardar";
   const refund = useAction(async (f: FormData) => {
     await change(path + "/refund-claim", Object.fromEntries(f));
     await q.refetch();
@@ -464,9 +479,10 @@ export function ReceiptPage() {
         <Feedback error={q.error} pending={!o} />
         {o && (
           <>
-            <span className="donor-stamp">{o.paidAt ? "Pagamento confirmado" : status[o.status]}</span>
-            <h1>{o.amount === 0 ? "Mensagem enviada" : kz(o.amount)}</h1>
-            <p>{o.streamer.displayName} · {status[o.status]}</p>
+            <div className="donor-confirm-lede" data-terminal={!!terminal}><span className="donor-confirm-icon">{terminal?<CircleAlert size={34}/>:good?<Check size={36}/>:<Clock3 size={34}/>}</span><div>
+            <span className="donor-stamp">{o.paidAt&&!terminal ? "Pagamento confirmado" : status[o.status]}</span>
+            <h1>{o.amount === 0 ? terminal?status[o.status]:"Mensagem enviada" : kz(o.amount)}</h1></div></div>
+            <p className="donor-confirm-description">{terminal?o.statusReason||status[o.status]:good?o.status==="played"?"A tua mensagem tocou na live de "+o.streamer.displayName+".":"A tua mensagem vai tocar na live de "+o.streamer.displayName+".":status[o.status]}</p>
             <Talao
               name={o.donorName}
               value={o.amount === 0 ? "Grátis" : o.amount}
@@ -496,21 +512,16 @@ export function ReceiptPage() {
                 )}
               </>
             )}
-            {(o.paidAt || o.amount === 0) && <ol className="donor-timeline">
-              <li>{o.paidAt ? "Pago" : "Enviado"} <time>{new Date(o.paidAt ?? o.createdAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"})}</time></li>
-              <li>Na fila <span>{o.queuePosition ?? "?"}</span></li>
-              <li>A tocar na live <span>{o.playedAt ? new Date(o.playedAt).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Luanda"}) : status[o.status]}</span></li>
+            {(o.paidAt || o.amount === 0) && !terminal && <ol className="donor-timeline">
+              <li data-complete="true"><span className="timeline-marker"><Check size={14}/></span><b>{o.paidAt ? "Pago" : "Enviado"}</b><time>{timeLabel(o.paidAt ?? o.createdAt)}</time></li>
+              <li data-complete={o.status==="played"||o.status==="playing"}><span className="timeline-marker">{o.status==="played"||o.status==="playing"?<Check size={14}/>:<Clock3 size={14}/>}</span><b>Na fila {o.queuePosition ? "· "+o.queuePosition+".º":""}</b><span>{o.status==="queued"?waitLabel:o.status==="playing"||o.status==="played"?"Concluído":"A aguardar"}</span></li>
+              <li data-complete={o.status==="played"}><span className="timeline-marker">{o.status==="played"?<Check size={14}/>:<Radio size={14}/>}</span><b>A tocar na live</b><span>{o.playedAt?timeLabel(o.playedAt):o.status==="playing"?"Agora":"A seguir"}</span></li>
             </ol>}
-            {(o.paidAt || o.amount === 0) && (
-              <Link
-                className="btn"
-                to={"/r/" + encodeURIComponent(o.id) + "/recibo"}
-              >
-                {o.amount === 0 ? "Ver comprovativo" : "Ver recibo"}
-              </Link>
-            )}
-            {o.queuePosition && <p>Posição na fila · {o.queuePosition}</p>}
-            <Link to={"/" + o.streamer.handle}>Enviar outra mensagem</Link>
+            <div className="receipt-ticket">
+              <span className="spectator-caption">{o.amount===0?"Comprovativo":"Recibo"} · {timeLabel(o.createdAt)}</span><strong>{o.id}</strong>
+              <button className="receipt-copy" type="button" onClick={()=>void copyId()} aria-label="Copiar código"><Copy size={16}/>{copied?"Copiado":"Copiar código"}</button>
+            </div>
+            {(o.paidAt || o.amount === 0) && !terminal && <Link className="receipt-action" to={"/r/" + encodeURIComponent(o.id) + "/recibo"}>{o.amount === 0 ? "Ver comprovativo" : "Ver recibo"}<ArrowUpRight size={18}/></Link>}
             {o.refund && (
               <p>
                 Reembolso · {kz(o.refund.amount)} · {o.refund.reason}
@@ -542,9 +553,7 @@ export function ReceiptPage() {
                 Escolher pagamento
               </Link>
             )}
-            <Link to={"/" + o.streamer.handle}>
-              Voltar à página de {o.streamer.displayName}
-            </Link>
+            <Link className="receipt-new" to={"/" + o.streamer.handle}>Enviar outra mensagem <ArrowUpRight size={18}/></Link>
           </>
         )}
       </section>
@@ -570,7 +579,7 @@ export function LookupPage() {
           lookup.mutate(new FormData(e.currentTarget));
         }}
       >
-        <h1>Consultar pedido</h1>
+        <span className="donor-state-icon"><Search size={26}/></span><span className="spectator-caption">Acompanhar a mensagem</span><h1>Consultar pedido</h1><p>Introduz o código do pedido e o telemóvel associado para veres o estado da mensagem.</p>
         <Field label="Código do pedido">
           <input name="orderId" required />
         </Field>

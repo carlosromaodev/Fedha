@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, ShieldCheck, CircleAlert } from "lucide-react";
 import type { AuthResult, Me } from "@fedha/contracts";
 import { api, saveSession } from "../../shared/api/client";
 import { queries, useResource } from "../../shared/api/resource";
 import { homeFor } from "./AccountFlow";
-import { Logo } from "../../shared/ui";
+
 
 /** Identity provider links exist only when the real backend declares readiness. */
 export function MuthIdentityButton({ intent }: { intent: "login" | "link" | "signup" }) {
@@ -58,5 +58,5 @@ export function MuthComplete() {
       nav(homeFor(me),{replace:true});
     }).catch(e=>setError(e instanceof Error?e.message:"Não foi possível concluir a ligação."));
   },[nav]);
-  return <main className="donor-paper flow-shell"><Logo/><section className="flow-card stack" aria-live="polite"><span className="eyebrow">Fedha × MUTH</span><h1>{error?"Não foi possível entrar":"A confirmar a tua identidade"}</h1><p>{error||"A ligação segura está a ser concluída. Aguarda um instante."}</p>{error&&<Link className="btn verde" to="/auth/entrar">Voltar a entrar</Link>}</section></main>;
+  return <main className="muth-complete"><Link to="/" className="account-brand"><span className="account-symbol"/>Fedha <span className="account-brand-live">LIVE</span></Link><section className="muth-complete-card" aria-live="polite"><span className="muth-complete-symbol" data-error={!!error}>{error?<CircleAlert size={40}/>:<ShieldCheck size={40}/>}</span><span className="muth-complete-label">FEDHA × MUTH · IDENTIDADE SEGURA</span><h1>{error?"Não foi possível entrar":"A confirmar a tua identidade"}</h1><p>{error||"A ligação segura está a ser concluída. Aguarda um instante."}</p>{error?<Link className="account-action" to="/auth/entrar">Voltar a entrar <ArrowUpRight size={18}/></Link>:<div className="muth-complete-progress" role="status" aria-label="A aguardar confirmação"><i/></div>}</section></main>;
 }

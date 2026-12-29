@@ -619,3 +619,43 @@
   55% { transform: translateX(3px); }
   80% { transform: translateX(-1px); }
 }
+
+/* Claude F2–F10 account artboards: real four-stage onboarding. */
+.account-progress{grid-template-columns:repeat(4,1fr)}
+.account-steps [data-done=true] span{border-color:#c9f25c;color:#c9f25c;background:#ffffff0a}
+.account-public-preview{padding:18px;border:1px solid #315848;background:linear-gradient(145deg,#0e5640,#10291f);border-radius:24px;display:flex;gap:12px;align-items:center;overflow:hidden}
+.account-public-preview>div{min-width:0;display:grid;gap:6px}.account-public-preview small{font:500 10px var(--mono);letter-spacing:.1em;color:#c9f25c}.account-public-preview b{font-size:clamp(14px,4vw,20px);overflow-wrap:anywhere}
+.account-preview-copy{margin-left:auto;border:0;background:var(--account-border);color:var(--sinal);flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;cursor:pointer}
+.account-verify-mark{color:#c9f25c;border-radius:22px;box-shadow:0 0 0 6px #0e564034}
+.account-security-note{display:flex;align-items:center;gap:10px;background:#15382b;border:1px solid #315848;padding:13px;border-radius:16px;font-size:12px;color:#cfe3da;line-height:1.4}
+.account-security-note svg{flex:none;color:#c9f25c}
+.account-platforms.cloud-platform-rows{grid-template-columns:minmax(0,1fr);gap:8px}
+.cloud-platform-rows label{padding:10px 13px;gap:12px;font-size:14px;border:1px solid var(--account-border);min-height:58px}
+.cloud-platform-rows label div{display:grid;gap:4px;flex:1;color:white;min-width:0}
+.cloud-platform-rows label div small{font:500 10px var(--mono);text-transform:uppercase;color:var(--account-muted);letter-spacing:.05em}
+.cloud-platform-rows .platform-symbol{font:600 14px var(--mono);height:36px;width:36px;border-radius:12px}
+.cloud-platform-rows .platform-choice{display:grid;place-items:center;flex:none;border:1px solid #769184;width:23px;height:23px;border-radius:50%;color:transparent;background:transparent}
+.cloud-platform-rows label:has(:checked) .platform-choice{color:#10291f;background:#c9f25c;border-color:#c9f25c}
+.account-equipment{border:0;padding:0;margin:0;min-width:0}.account-equipment legend{padding:0;color:var(--account-muted);font-size:12px;margin-bottom:6px}
+.account-equipment>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.account-equipment label{display:flex;align-items:center;justify-content:center;gap:7px;position:relative;border:1px solid #315848;padding:14px 6px;border-radius:16px;background:var(--account-surface);font-size:12px;cursor:pointer}
+.account-equipment label:has(:checked){border-color:#c9f25c;color:#c9f25c}
+.account-equipment label:has(:focus-visible){outline:2px solid #c9f25c;outline-offset:3px}
+.account-equipment input{position:absolute;opacity:0;width:1px;height:1px}
+.account-form[data-stage=boas-vindas] .account-fields{margin-block:0}
+.account-form[data-stage=boas-vindas] .account-actions{margin-top:auto}
+@media(min-width:900px){.account-platforms.cloud-platform-rows{grid-template-columns:repeat(2,minmax(0,1fr))}.cloud-platform-rows label{padding:10px;gap:8px}.cloud-platform-rows .platform-symbol{width:32px;height:32px}.cloud-platform-rows label div small{font-size:9px}}
+@media(max-width:360px){.cloud-platform-rows label{gap:8px}.account-equipment label svg{width:16px}}
+@media(prefers-reduced-motion:reduce){.account-form,.account-heading,.account-feedback,.account-ticket-float,.account-code:focus-within [data-current=true]:empty::after{animation:none!important}}
+.muth-complete{min-height:100dvh;display:grid;grid-template-rows:auto 1fr;align-items:start;padding:24px clamp(16px,5vw,60px);background:#0a1f17;color:white}
+.muth-complete>.account-brand{display:flex;align-items:center;gap:6px;width:max-content;text-decoration:none;color:white;font-size:20px;font-weight:700}
+.muth-complete-card{margin:auto;width:min(100%,520px);display:grid;justify-items:start;gap:18px;padding:clamp(24px,5vw,42px);border:1px solid #1e3f31;border-radius:26px;background:#12291f}
+.muth-complete-card h1{font-size:clamp(30px,6vw,43px);letter-spacing:-.06em;line-height:1.05}
+.muth-complete-card p{color:#cfe3da;line-height:1.6;font-size:14px}
+.muth-complete-symbol{width:72px;height:72px;display:grid;place-items:center;background:#0e5640;color:#c9f25c;border-radius:24px}
+.muth-complete-symbol[data-error=true]{background:#452b26;color:#ff8a75}
+.muth-complete-label{color:#c9f25c;font:500 10px/1.6 var(--mono);letter-spacing:.1em}
+.muth-complete-progress{width:100%;height:5px;background:#315848;border-radius:8px;overflow:hidden}.muth-complete-progress i{display:block;width:45%;height:100%;background:#c9f25c;border-radius:8px;animation:muth-connecting 1.5s infinite alternate ease-in-out}
+@keyframes muth-connecting{from{transform:translateX(-20%)}to{transform:translateX(145%)}}
+.muth-complete-card .account-action{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;padding:14px 20px;border-radius:99px;background:#c9f25c;color:#10291f;font-weight:600;text-decoration:none}
+@media(prefers-reduced-motion:reduce){.muth-complete-progress i{animation:none}}
