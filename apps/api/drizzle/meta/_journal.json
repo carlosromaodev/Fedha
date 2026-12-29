@@ -15,6 +15,13 @@
       "when": 1798567348628,
       "tag": "0001_huge_santa_claus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798567558137,
+      "tag": "0002_opposite_echo",
+      "breakpoints": true
     }
   ]
 }

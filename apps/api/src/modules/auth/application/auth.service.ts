@@ -113,7 +113,8 @@ export async function revokeSessions(ctx: Ctx, userId: string, opts: { only?: st
 }
 
 // ------------------------------------------------------------- A1 / A2
-export async function register(ctx: Ctx, body: RegisterBody, meta: { ip: string | null; userAgent: string | null }) {
+export type MuthBinding = { subject: string; identityRef: string | null; identityVerifiedAt: Date | null };
+export async function register(ctx: Ctx, body: RegisterBody, meta: { ip: string | null; userAgent: string | null }, muth?: MuthBinding) {
   if (ageOn(body.birthDate, ctx.now()) < 18) throw unprocessable("underage", "Tens de ter pelo menos 18 anos para criar uma conta de streamer.", { field: "birthDate" });
   if (!(await isHandleAvailable(ctx, body.handle))) throw conflict("handle_taken", "Esse nome de utilizador já está ocupado.", { field: "handle" });
   if (await ctx.db.query.users.findFirst({ where: eq(schema.users.email, body.email) })) throw conflict("email_taken", "Já existe uma conta com este email.", { field: "email" });
@@ -129,6 +130,7 @@ export async function register(ctx: Ctx, body: RegisterBody, meta: { ip: string 
     });
     await tx.insert(schema.streamers).values({ id: streamerId, userId, handle: body.handle, displayName: body.displayName, createdAt: now });
     await tx.insert(schema.notificationPrefs).values({ userId, prefs: DEFAULT_PREFS });
+    if (muth) await tx.insert(schema.muthIdentities).values({ userId, ...muth });
   });
   await ensureWidgets(ctx, streamerId);
   // A conta já existe: se um código não sair, a pessoa pede outro no ecrã de verificação (/v1/auth/otp/resend).
@@ -185,6 +187,18 @@ export async function login(ctx: Ctx, identifier: string, password: string, meta
     return { twoFactorRequired: true as const, challengeToken, method: u.twoFactorMethod as "totp" | "sms" };
   }
   await audit(ctx, { actorId: u.id, actorType: u.role as "streamer", action: "auth.login", ip: meta.ip });
+  return issueTokens(ctx, u, meta);
+}
+
+/** Entrada federada só após associação explícita. A 2FA local nunca é contornada. */
+export async function loginWithMuth(ctx: Ctx, u: User, meta: { ip: string | null; userAgent: string | null }) {
+  if (u.status !== "active" || u.role !== "streamer" || (u.lockedUntil && u.lockedUntil > ctx.now())) throw unauthorized("Conta indisponível.");
+  if (u.twoFactorMethod) {
+    if (u.twoFactorMethod === "sms" && u.phone) await sendOtp(ctx, { target: u.phone, purpose: "login_2fa", userId: u.id }).catch(() => undefined);
+    const challengeToken = signJwt({ sub: u.id, purpose: "2fa" }, ctx.env.JWT_SECRET, 300, ctx.now().getTime());
+    return { twoFactorRequired: true as const, challengeToken, method: u.twoFactorMethod as "totp" | "sms" };
+  }
+  await audit(ctx, { actorId: u.id, actorType: "streamer", action: "auth.login_muth", ip: meta.ip });
   return issueTokens(ctx, u, meta);
 }
 
@@ -319,6 +333,8 @@ export async function deleteAccount(ctx: Ctx, u: User, password: string) {
     await ctx.db.update(schema.streamers).set({ status: "removed", acceptingMessages: false, handle: `removido-${s.id.slice(0, 8)}` }).where(eq(schema.streamers.id, s.id));
   }
   await ctx.db.update(schema.users).set({ status: "deleted", email: `removido+${u.id}@fedha.invalid`, phone: null, displayName: "Conta eliminada", totpSecretEnc: null, recoveryCodes: [] }).where(eq(schema.users.id, u.id));
+  await ctx.db.delete(schema.muthIdentities).where(eq(schema.muthIdentities.userId, u.id));
+  await ctx.db.delete(schema.muthOauthRequests).where(eq(schema.muthOauthRequests.userId, u.id));
   await revokeSessions(ctx, u.id, {});
   await audit(ctx, { actorId: u.id, actorType: u.role as "streamer", action: "auth.account_deleted" });
 }

@@ -32,6 +32,14 @@ const Env = z.object({
   // Modo gratuito: nunca permite movimentações financeiras.
   FREE_LAUNCH: bool.default(false),
 
+  // Entrar com MUTH: permanece desligado até provisionamento de um cliente próprio.
+  MUTH_OIDC_ENABLED: bool.default(false),
+  MUTH_OIDC_ISSUER: z.literal("https://muth.africa").default("https://muth.africa"),
+  MUTH_OIDC_CLIENT_ID: z.string().min(1).optional(),
+  MUTH_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  MUTH_OIDC_REDIRECT_URI: z.string().url().optional(),
+  MUTH_OIDC_RETURN_URL: z.string().url().optional(),
+
   // Pagamentos
   /** Fornecedor por método. "sandbox" simula tudo sem credenciais. */
   PAYMENTS_MCX_PROVIDER: z.enum(["sandbox", "appypay", "emis"]).default("sandbox"),
@@ -88,6 +96,16 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const env = Env.parse(source);
   if (env.TTS_PROVIDER === "elevenlabs" && !(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_NZINGA && env.ELEVENLABS_VOICE_KANDIMBA && env.ELEVENLABS_VOICE_NGOLA)) {
     throw new Error("Configura a chave ElevenLabs e os IDs das vozes Nzinga, Kandimba e Ngola.");
+  }
+  if (env.MUTH_OIDC_ENABLED) {
+    if (!env.MUTH_OIDC_CLIENT_ID || !env.MUTH_OIDC_CLIENT_SECRET || !env.MUTH_OIDC_REDIRECT_URI || !env.MUTH_OIDC_RETURN_URL) throw new Error("Configura o cliente, segredo, callback e retorno HTTPS do MUTH.");
+    if (/^0+$/.test(env.ENCRYPTION_KEY) && env.NODE_ENV !== "test") throw new Error("Define ENCRYPTION_KEY para os pedidos MUTH.");
+    for (const [value, path] of [[env.MUTH_OIDC_REDIRECT_URI, "/v1/auth/muth/callback"], [env.MUTH_OIDC_RETURN_URL, "/auth/muth/complete"]] as const) {
+      const u = new URL(value);
+      if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash || !u.pathname.endsWith(path)) throw new Error("Endereço de callback/retorno MUTH inválido.");
+    }
+    if (new URL(env.MUTH_OIDC_REDIRECT_URI).origin !== new URL(env.MUTH_OIDC_RETURN_URL).origin) throw new Error("Callback MUTH e aplicação devem usar a mesma origem HTTPS.");
+    if (new URL(env.PUBLIC_WEB_URL).origin !== new URL(env.MUTH_OIDC_RETURN_URL).origin) throw new Error("O retorno MUTH deve estar na origem pública do Fedha.");
   }
   if (env.NODE_ENV === "production") {
     if (!/^postgres(ql)?:\/\//.test(env.DATABASE_URL ?? "")) throw new Error("Define DATABASE_URL com o PostgreSQL de produção");

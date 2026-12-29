@@ -43,6 +43,32 @@ export const sessions = pgTable("sessions", {
   revokedAt: ts("revoked_at"),
 }, (t) => ({ user: index("sessions_user_idx").on(t.userId) }));
 
+// Identidade federada: referências próprias do parceiro, nunca BI, selfie ou token do MUTH.
+export const muthIdentities = pgTable("muth_identities", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  identityRef: text("identity_ref"),
+  identityVerifiedAt: ts("identity_verified_at"),
+  linkedAt: createdAt(),
+}, (t) => ({ subject: uniqueIndex("muth_subject_uq").on(t.subject) }));
+
+// Pedido OIDC transitório e de uso único. PKCE cifrado; estado/cookie guardados como hash.
+export const muthOauthRequests = pgTable("muth_oauth_requests", {
+  id: text("id").primaryKey(),
+  browserHash: text("browser_hash").notNull(),
+  nonce: text("nonce").notNull(),
+  verifierEnc: text("verifier_enc"),
+  intent: text("intent").notNull(),
+  userId: text("user_id"),
+  sessionId: text("session_id"),
+  status: text("status").notNull(),
+  subject: text("subject"),
+  identityRef: text("identity_ref"),
+  identityVerifiedAt: ts("identity_verified_at"),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => ({ browser: uniqueIndex("muth_oauth_browser_uq").on(t.browserHash), expiration: index("muth_oauth_expiration_idx").on(t.expiresAt) }));
+
 export const otpCodes = pgTable("otp_codes", {
   id: text("id").primaryKey(),
   userId: text("user_id"),
