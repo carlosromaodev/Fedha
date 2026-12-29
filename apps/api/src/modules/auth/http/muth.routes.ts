@@ -48,7 +48,7 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
     app.addHook("onClose", async () => clearInterval(purge));
   }
   const config = { rateLimit: { max: 10, timeWindow: "1 minute" } };
-  app.get("/v1/auth/muth/status", async (_req, reply) => safe(reply).send({ enabled: muth.muthEnabled(ctx), signupEnabled: signupEnabled(ctx) }));
+  app.get("/v1/auth/muth/status", async (_req, reply) => safe(reply).send({ enabled: muth.muthEnabled(ctx), signupEnabled: signupEnabled(ctx), prelaunch: ctx.env.PUBLIC_PRELAUNCH }));
   app.get("/v1/auth/muth/signup-status", { config }, async (req, reply) => {
     safe(reply);
     if (!signupEnabled(ctx)) return reply.send({ verified: false });

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Menu, Check, Copy, Monitor, Smartphone, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Menu, Check, Copy, Monitor, Smartphone, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { AuthResult, Me, Tokens } from "@fedha/contracts";
 import { api, ApiError, saveSession } from "../../shared/api/client";
@@ -281,6 +281,7 @@ export default function AccountFlow() {
   const errorId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
+  const accessStatus=useResource<{enabled:boolean;signupEnabled?:boolean;prelaunch?:boolean}>("/auth/muth/status");
   const login = stage === "entrar";
   const registering = stage === "registo";
   const muthSignup=registering&&new URLSearchParams(location.search).get("muth")==="signup";
@@ -497,6 +498,15 @@ export default function AccountFlow() {
     ? "/auth/entrar?convite=" + encodeURIComponent(state.invite)
     : "/auth/entrar";
 
+  if(!accessStatus.data || accessStatus.data.prelaunch) return <AccountLayout step={0} back="/">
+    <section className="muth-signup-gate" aria-live="polite">
+      <span className="account-verify-mark"><ShieldCheck size={32}/></span>
+      <span className="muth-complete-label">FEDHA LIVE · ACESSO SEGURO</span>
+      <h1>{accessStatus.data?.prelaunch?"Abertura em preparação.":accessStatus.isError?"Acesso temporariamente indisponível.":"A verificar disponibilidade."}</h1>
+      <p>{accessStatus.data?.prelaunch?"A plataforma será gratuita. Estamos a preparar o cadastro com a verificação de identidade MUTH Africa. Ainda não é possível criar conta ou entrar; nenhum dado ou documento será solicitado agora.":accessStatus.isError?"Tenta novamente mais tarde. Não introduzas credenciais enquanto não for possível confirmar o estado do serviço.":"A confirmar se o acesso está disponível."}</p>
+      {accessStatus.data?.prelaunch&&<><p>Conhece a plataforma e as informações de privacidade e termos de pré-lançamento.</p><a href="https://fedha.live/" className="account-action">Voltar à apresentação <ArrowUpRight size={18}/></a><p className="account-footer"><a href="https://fedha.live/privacidade">Privacidade</a> · <a href="https://fedha.live/termos">Termos</a></p></>}
+    </section>
+  </AccountLayout>;
   if(registering&&!canRegister) return <AccountLayout step={0} back="/auth/entrar">
     <section className="muth-signup-gate" aria-live="polite">
       <span className="account-verify-mark"><ShieldCheck size={32}/></span>
