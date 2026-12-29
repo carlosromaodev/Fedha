@@ -1,13 +1,42 @@
-.brand-site section[id] { scroll-margin-top: 90px; }
-.brand-site .presentation-disabled { cursor: default; }
-.brand-site .presentation-disabled.surface-23:hover,
-.brand-site .presentation-disabled.surface-47:hover { background: #c9f25c; }
-.brand-site .presentation-disabled.surface-258:hover { background: #10201a; }
-.brand-site .presentation-notice {
-  font: 400 13px/1.6 var(--font);
-  color: #cfe3da;
-  margin-top: 16px;
-  max-width: 420px;
+.preview-disabled { cursor: default; }
+.h .preview-note { margin:12px 0 0; font-size:clamp(12px,1vw,15px); line-height:1.45; color:var(--nevoa); max-width:48ch; }
+.h .preview-calculation { color:var(--tinta-3); margin-bottom:20px; }
+.h-cta.preview-disabled { pointer-events:none; }
+.h-pe__l .preview-disabled { opacity:.75; }
+.h-pe button:disabled, .h-pe input:disabled, .h-live__link button:disabled { cursor:not-allowed; }
+.h-w5 { pointer-events:none; }
+
+/* Realistic scenes behind the original, animated widget surfaces.
+   Nothing in these still photos is a genuine broadcast. */
+.h-ecra__q[data-cena="largo"] { background: #10201a url(/live-scenes/obs.webp) center 45%/cover no-repeat; }
+.h-ecra__q[data-cena="alto"] { background: #10201a url(/live-scenes/tiktok.webp) center 45%/cover no-repeat; }
+.h-ecra__q[data-cena="um"] { background: #10201a url(/live-scenes/prism.webp) center 47%/cover no-repeat; }
+.h-ecra__q:is([data-cena="largo"],[data-cena="alto"],[data-cena="um"]) .h-ecra__tu { opacity: 0; }
+.h-ecra__q:not([data-cena="som"])::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,12,9,.20), transparent 38%, rgba(5,12,9,.13));
 }
-.brand-site .presentation-disclaimer { text-align: center; line-height: 1.6; }
-.brand-site .surface-35:has(.presentation-disabled) { grid-template-columns: 1fr; }
+
+/* On narrow handsets the two bottom widgets must remain separated. */
+@media (max-width: 360px) {
+  .h-ecra__q[data-cena="largo"] .h-w2 { width: 54%; }
+  .h-ecra__q[data-cena="largo"] .h-w2 > div { flex-wrap: wrap; gap: 4px; }
+}
+/* Preserve a comfortably sized preview on tablets and narrow phones. */
+@media (min-width: 620px) and (max-width: 900px) {
+  .h-ecra__q[data-cena="largo"] { aspect-ratio: 16/10; }
+}
+@media (max-width: 500px) {
+  .h-ecra:has(.h-ecra__q:is([data-cena="alto"],[data-cena="um"])) {
+    height: clamp(560px, calc((100vw - 40px) * 16 / 9), 640px);
+  }
+  .h-ecra__q[data-cena="largo"] { background-position: 38% 45%; }
+}
+@media (min-width: 901px) {
+  .h-ecra__q[data-cena="largo"] { background-size: 106% auto; background-position: 0% 48%; }
+}
+.h-ecra__q[data-cena="alto"] { background-size: auto 110%; background-position: center top; }
+@media (max-width: 360px) {
+  .h-ecra__q[data-cena="largo"] { aspect-ratio: 3/4; }
+}
+.h-ecra__q[data-cena="alto"] { background-size: auto 125%; }
