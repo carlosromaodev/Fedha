@@ -89,7 +89,16 @@ export async function verifyMuthIdToken(idToken: unknown, audience: string, nonc
     const proof = c.muth_verified_identity ? object(c.muth_verified_identity) : null;
     if (c.sandbox === true || proof?.sandbox === true) throw invalid();
     let identityRef: string | null = null, identityVerifiedAt: Date | null = null;
-    if (proof?.verified === true && bounded(c.user_ref) && proof.document_type === "bi" && isoTimestamp(proof.verified_at)) {
+    // Only the new minimal proof contract can confer identity confirmation.
+    // Legacy/raw attributes are discarded, not interpreted as proof. The signed
+    // pairwise subject can still authenticate a previously linked account.
+    const minimalProof = proof && Object.keys(proof).length === 3 &&
+      Object.keys(proof).every(k => ["verified", "document_type", "verified_at"].includes(k));
+    const rawFieldsPresent = ["name","document_number","bi","portrait","selfie","biometric","document","photos","email","phone_number"]
+      .some(k => Object.hasOwn(c,k));
+    if (minimalProof && !rawFieldsPresent && proof.verified === true &&
+        typeof c.user_ref === "string" && /^mth_usr_[a-f0-9]{32}$/.test(c.user_ref) &&
+        proof.document_type === "bi" && isoTimestamp(proof.verified_at)) {
       const when = new Date(proof.verified_at);
       if (Number.isFinite(when.getTime()) && when.getTime() > 0 && when.getTime() <= nowMs + 60_000) {
         identityRef = c.user_ref; identityVerifiedAt = when;

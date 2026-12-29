@@ -43,7 +43,7 @@ beforeAll(async () => {
       at_hash: createHash("sha256").update(access).digest().subarray(0,16).toString("base64url"),
       ...(proofMode !== "missing" && authorize.searchParams.get("scope")?.includes("muth.verified_identity") ? {
         muth_verified_identity: { verified: true, document_type: "bi", verified_at: new Date(now).toISOString(), ...(proofMode === "sandbox" ? {sandbox:true} : {}) },
-        user_ref: "fake-pairwise-partner-ref",
+        user_ref: "mth_usr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       } : {}),
     }) }));
   });
@@ -72,8 +72,8 @@ it("accepts only affirmative minimal signed identity proof and never interprets 
   const checked = (claims: Record<string, unknown>) => verifyMuthIdToken(idToken(claims), client, "nonce", now, mockJwks);
   const verifiedAt = new Date(now).toISOString();
   const proof = { verified: true, document_type: "bi", verified_at: verifiedAt };
-  const claims = { ...payload, muth_verified_identity: proof, user_ref: "pairwise-synthetic-ref" };
-  expect(await checked(claims)).toEqual({ subject: payload.sub, identityRef: "pairwise-synthetic-ref", identityVerifiedAt: new Date(verifiedAt) });
+  const claims = { ...payload, muth_verified_identity: proof, user_ref: "mth_usr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" };
+  expect(await checked(claims)).toEqual({ subject: payload.sub, identityRef: "mth_usr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", identityVerifiedAt: new Date(verifiedAt) });
   for (const invalidProof of [
     { ...proof, verified: false }, { document_type: "bi", verified_at: verifiedAt },
     { ...proof, verified: "true" }, { ...proof, document_type: "passport" },
@@ -81,8 +81,10 @@ it("accepts only affirmative minimal signed identity proof and never interprets 
     { ...proof, verified_at: new Date(now + 120000).toISOString() },
   ]) expect(await checked({ ...claims, muth_verified_identity: invalidProof })).toEqual({ subject: payload.sub, identityRef: null, identityVerifiedAt: null });
   expect(await checked({ ...claims, user_ref: "" })).toEqual({ subject: payload.sub, identityRef: null, identityVerifiedAt: null });
-  // Any extraneous legacy fields are ignored, even when explicitly present in a signed claim.
-  expect(await checked({ ...claims, muth_verified_identity: { ...proof, name: "synthetic-only", document_number: "FAKE-DO-NOT-STORE" } })).toEqual({ subject: payload.sub, identityRef: "pairwise-synthetic-ref", identityVerifiedAt: new Date(verifiedAt) });
+  // Legacy/raw attributes are discarded and cannot confer identity confirmation.
+  expect(await checked({ ...claims, muth_verified_identity: { ...proof, name: "synthetic-only", document_number: "FAKE-DO-NOT-STORE" } })).toEqual({ subject: payload.sub, identityRef: null, identityVerifiedAt: null });
+  expect(await checked({ ...claims, user_ref:"000000000LA000" })).toEqual({ subject:payload.sub,identityRef:null,identityVerifiedAt:null });
+  expect(await checked({ ...claims, name:"synthetic-only" })).toEqual({ subject:payload.sub,identityRef:null,identityVerifiedAt:null });
   await expect(checked({ ...claims, muth_verified_identity: { ...proof, sandbox: true } })).rejects.toThrow();
   await expect(checked({ ...claims, sandbox: true })).rejects.toThrow();
 });
@@ -105,7 +107,7 @@ it("registers explicitly, consumes state once, stores only minimized references,
   expect(created.json().accessToken).toBeTruthy();
   const rows = await built.ctx.db.select().from(schema.muthIdentities);
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({subject:payload.sub,identityRef:"fake-pairwise-partner-ref",userId:created.json().user.id});
+  expect(rows[0]).toMatchObject({subject:payload.sub,identityRef:"mth_usr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",userId:created.json().user.id});
   expect(Object.keys(rows[0]!).sort()).toEqual(["identityRef","identityVerifiedAt","linkedAt","subject","userId"].sort());
   expect(JSON.stringify(rows)).not.toContain("fake-access-token");
   expect(created.json().user.streamer.kycStatus).toBe("not_started");
