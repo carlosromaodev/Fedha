@@ -154,6 +154,7 @@ export function Topbar({ title, sub, mtitle, mActions = true, children }: { titl
 function SignOut(){return <button className="link" style={{color:"inherit"}} onClick={async()=>{try{await api("/auth/logout",{method:"POST"})}finally{clearSession();queries.clear();location.replace("/auth/entrar")}}}>Sair</button>;}
 export function StreamerLayout() {
   const me=useRouteLoaderData("streamer") as Me;
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   return (
     <Shell
       nav={STREAMER_NAV}
@@ -161,7 +162,7 @@ export function StreamerLayout() {
       foot={
         <div className="who">
           <span className="avatar">{me.displayName.slice(0,2).toUpperCase()}</span>
-          <div><b>{me.displayName}</b><small>{me.streamer?.kycStatus==="approved" ? "Conta verificada" : "Por verificar"}</small><SignOut/></div>
+          <div><b>{me.displayName}</b><small>{free?"Fase gratuita":me.streamer?.kycStatus==="approved" ? "Conta verificada" : "Por verificar"}</small><SignOut/></div>
         </div>
       }
     />

@@ -47,7 +47,7 @@ export function isEffectivelyLive(ctx: Ctx, s: Streamer) {
 export async function acceptState(ctx: Ctx, s: Streamer): Promise<{ state: AcceptState; message: string | null }> {
   if (s.status !== "active") return { state: "suspended", message: "Este perfil não está a aceitar mensagens." };
   if (!s.acceptingMessages) return { state: "paused", message: "O streamer pausou as mensagens por agora." };
-  if (s.kycStatus !== "approved") {
+  if (!ctx.env.FREE_LAUNCH && s.kycStatus !== "approved") {
     const settings = await getSettings(ctx);
     if ((await receivedGross(ctx, s.id)) >= settings.kycUnverifiedLimit)
       return { state: "kyc_limit", message: "Este streamer atingiu o limite de mensagens antes da verificação de identidade." };
@@ -72,13 +72,20 @@ export function profileView(ctx: Ctx, s: Streamer): StreamerProfile {
   };
 }
 
+/** The public badge in free launch denotes identity proof, never banking KYC. */
+export async function publicIdentityVerified(ctx:Ctx,s:Streamer):Promise<boolean>{
+  if(!ctx.env.FREE_LAUNCH)return s.kycStatus==="approved";
+  const link=await ctx.db.query.muthIdentities.findFirst({where:eq(schema.muthIdentities.userId,s.userId)});
+  return !!link?.identityVerifiedAt;
+}
+
 export async function search(ctx: Ctx, q: string) {
   const rows = await ctx.db
     .select()
     .from(schema.streamers)
     .where(and(eq(schema.streamers.status, "active"), or(ilike(schema.streamers.handle, `%${q}%`), ilike(schema.streamers.displayName, `%${q}%`))))
     .limit(20);
-  return rows.map((s) => ({ handle: s.handle, displayName: s.displayName, avatarUrl: s.avatarUrl, isLive: isEffectivelyLive(ctx, s), verified: s.kycStatus === "approved" }));
+  return Promise.all(rows.map(async s => ({ handle: s.handle, displayName: s.displayName, avatarUrl: s.avatarUrl, isLive: isEffectivelyLive(ctx, s), verified: await publicIdentityVerified(ctx,s) })));
 }
 
 export async function topDonors(ctx: Ctx, streamerId: string, since: Date | null, limit = 5) {

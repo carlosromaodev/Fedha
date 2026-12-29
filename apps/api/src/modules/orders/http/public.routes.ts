@@ -58,7 +58,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: Ctx) {
     const accept = await streamers.acceptState(ctx, s);
     return {
       id: s.id, handle: s.handle, displayName: s.displayName, bio: s.bio, avatarUrl: s.avatarUrl, bannerUrl: s.bannerUrl, socials: s.socials,
-      verified: s.kycStatus === "approved", isLive: streamers.isEffectivelyLive(ctx, s), platform: s.platform,
+      verified: await streamers.publicIdentityVerified(ctx,s), isLive: streamers.isEffectivelyLive(ctx, s), platform: s.platform,
       acceptState: accept.state, acceptMessage: accept.message, thankYouMessage: s.thankYouMessage,
       freeLaunch:ctx.env.FREE_LAUNCH, pricing: await getPricing(ctx, s.id), ...(await catalog(ctx)), methods: settings.activeMethods.filter(m=>chargeable(ctx,m)),
       goal: await activeGoal(ctx, s.id),
