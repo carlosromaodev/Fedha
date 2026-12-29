@@ -36,6 +36,7 @@ const Env = z.object({
   MUTH_OIDC_ENABLED: bool.default(false),
   // Public registration is OFF unless a separately approved production client and database are ready.
   PUBLIC_SIGNUP_ENABLED: bool.default(false),
+  PUBLIC_PRELAUNCH: bool.default(false),
   MUTH_OIDC_PRODUCTION_APPROVED: bool.default(false),
   MUTH_OIDC_ISSUER: z.literal("https://muth.africa").default("https://muth.africa"),
   MUTH_OIDC_CLIENT_ID: z.string().min(1).optional(),
@@ -99,6 +100,19 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const env = Env.parse(source);
   if (env.TTS_PROVIDER === "elevenlabs" && !(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_NZINGA && env.ELEVENLABS_VOICE_KANDIMBA && env.ELEVENLABS_VOICE_NGOLA)) {
     throw new Error("Configura a chave ElevenLabs e os IDs das vozes Nzinga, Kandimba e Ngola.");
+  }
+  if (env.PUBLIC_PRELAUNCH && (env.PUBLIC_SIGNUP_ENABLED || env.MUTH_OIDC_ENABLED || !env.FREE_LAUNCH ||
+      env.SEED_DEMO || env.DEV_EXPOSE_OTP || env.JOBS_ENABLED || env.ADMIN_EMAIL || env.ADMIN_PASSWORD ||
+      env.SMS_PROVIDER !== "http" || env.SMS_HTTP_URL !== "http://127.0.0.1:9/disabled" ||
+      env.SMS_HTTP_TOKEN || env.OMBALA_API_TOKEN || env.RESEND_API_KEY ||
+      env.EMAIL_PROVIDER !== "console" || env.WHATSAPP_PROVIDER !== "console" ||
+      env.PAYMENTS_MCX_PROVIDER !== "sandbox" || env.PAYMENTS_REFERENCE_PROVIDER !== "sandbox" ||
+      env.PAYMENTS_WALLET_PROVIDER !== "sandbox" || env.PAYMENTS_CARD_PROVIDER !== "sandbox" ||
+      env.SANDBOX_AUTO_CONFIRM_MS !== 0 || env.APPYPAY_CLIENT_SECRET || env.PROXYPAY_API_KEY || env.EMIS_GPO_TOKEN))
+    throw new Error("Prelaunch público só permite páginas informativas, gratuitamente, sem registo ou comunicações.");
+  if (env.NODE_ENV === "production" && env.PUBLIC_PRELAUNCH) {
+    const db = new URL(env.DATABASE_URL ?? "invalid:");
+    if (db.hostname !== "fedha-production-db" || db.pathname !== "/fedha_production") throw new Error("Prelaunch exige base de produção segregada.");
   }
   if (env.PUBLIC_SIGNUP_ENABLED && !env.MUTH_OIDC_ENABLED) throw new Error("Cadastro público exige MUTH.");
   if (env.NODE_ENV === "production" && env.PUBLIC_SIGNUP_ENABLED) {

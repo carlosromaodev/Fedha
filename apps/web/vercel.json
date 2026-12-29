@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "main": false, "codex/fedha-presentation-legal-20261229": false } },
+  "git": { "deploymentEnabled": { "main": false, "codex/fedha-presentation-legal-20261229": false, "codex/fedha-public-prelaunch-20261229": false } },
   "framework": "vite",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",

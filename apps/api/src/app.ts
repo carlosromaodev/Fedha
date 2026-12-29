@@ -54,6 +54,15 @@ export async function buildApp(opts: BuildOptions = {}): Promise<{ app: FastifyI
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
+  // Prelaunch is explicitly read-only. Do not accept a password, contact,
+  // identity upload, donor message, or financial action even by direct API.
+  if (env.PUBLIC_PRELAUNCH) {
+    const publicRead = new Set(["/health", "/v1/auth/muth/status", "/v1/public/platform"]);
+    app.addHook("onRequest", async (req, reply) => {
+      if (req.method !== "GET" || !publicRead.has(req.url.split("?")[0]!))
+        return reply.code(403).send({ error: { code: "prelaunch_closed", message: "A abertura de contas ainda está em preparação." } });
+    });
+  }
 
   const { db, close } = await createDb(env.DATABASE_URL);
   const bus = new EventBus((err, event) => app.log.error({ err, event }, "evento falhou"));
