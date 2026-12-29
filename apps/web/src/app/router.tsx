@@ -1,5 +1,6 @@
 import { api, ApiError } from "../shared/api/client";
 import type { Me } from "@fedha/contracts";
+import { MuthComplete } from "../features/auth/MuthIdentity";
 import AccountFlow, {homeFor} from "../features/auth/AccountFlow";
 import {useLocation} from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
   { path: "/pedido", element: <Lazy>{donor("LookupPage")}</Lazy> },
 
   ...["/auth/entrar","/auth/recuperar","/auth/2fa","/auth/registo","/auth/verificar","/auth/link","/boas-vindas"].map(path=>({path,element:<AccountPage/>})),
+  { path: "/auth/muth/complete", element:<MuthComplete/> },
   { path: "/verificacao", loader:requireRole("streamer"), element: <Lazy>{work("Kyc")}</Lazy> },
 
   {

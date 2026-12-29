@@ -31,6 +31,7 @@ import {
   useResource,
 } from "../../shared/api/resource";
 import { kz } from "../../shared/lib/format";
+import { MuthIdentityButton } from "../auth/MuthIdentity";
 import { WIDGETS } from "../overlay-setup/widgets";
 
 type Items<T> = { items: T[] };
@@ -895,6 +896,7 @@ export function Pricing() {
   );
 }
 export function Account() {
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   return (
     <Panel title="Conta">
       <Data<Me> path="/me">
@@ -930,7 +932,8 @@ export function Account() {
                 </Submit>
               </>
             )}
-            <Link to="/verificacao">Verificar identidade</Link>
+            <MuthIdentityButton intent="link"/>
+            {!free && <Link to="/verificacao">Verificar identidade</Link>}
           </section>
         )}
       </Data>

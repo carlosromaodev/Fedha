@@ -3,7 +3,7 @@ import type { CreateOrderBody, OrderView, PaymentMethod, PaymentView, QuoteBody 
 import { schema } from "../../../shared/database/client";
 import type { Ctx } from "../../../shared/context";
 import { AppError, forbidden, notFound, unprocessable } from "../../../shared/errors/app-error";
-import { orderId as newOrderId } from "../../../shared/security/ids";
+import { orderId as newOrderId, uuid } from "../../../shared/security/ids";
 import { feeOf, startOfLuandaDay } from "../../../shared/money/money";
 import { getSettings } from "../../admin/application/settings";
 import { getPricing } from "../../pricing/application/pricing.service";
@@ -52,7 +52,7 @@ export async function createOrder(ctx: Ctx, handle: string, body: CreateOrderBod
     throw forbidden("Não é possível enviar mensagens a este streamer a partir deste número ou dispositivo.", "donor_blocked");
 
   // Limites por doador (anti-abuso): por dia, por telemóvel ou dispositivo.
-  if (body.phone || body.deviceId || (ctx.env.FREE_LAUNCH && ip)) {
+  if (!ctx.env.FREE_LAUNCH && (body.phone || body.deviceId)) {
     const since = startOfLuandaDay(ctx.now());
     const who = or(body.phone ? eq(schema.orders.donorPhone, body.phone) : undefined, body.deviceId ? eq(schema.orders.deviceId, body.deviceId) : undefined, ctx.env.FREE_LAUNCH && ip ? eq(schema.orders.ip, ip) : undefined);
     const [r] = await ctx.db
@@ -77,8 +77,18 @@ export async function createOrder(ctx: Ctx, handle: string, body: CreateOrderBod
   const feePercent = ctx.env.FREE_LAUNCH ? 0 : s.feePercent ?? settings.platformFeePercent;
   const feeAmount = feeOf(amount, feePercent);
   const now = ctx.now();
-  const id = newOrderId();
+  const id = ctx.env.FREE_LAUNCH ? "FL-"+uuid().toUpperCase() : newOrderId();
   await ctx.db.transaction(async (tx) => {
+    if(ctx.env.FREE_LAUNCH) {
+      // Serialize free admissions per streamer to enforce capacity against simultaneous submissions.
+      await tx.select({id:schema.streamers.id}).from(schema.streamers).where(eq(schema.streamers.id,s.id)).for("update");
+      const [size]=await tx.select({n:sql<string>`count(*)`}).from(schema.orders).where(and(eq(schema.orders.streamerId,s.id),inArray(schema.orders.status,["queued","playing"])));
+      if(Number(size!.n)>=100) throw new AppError(429,"queue_capacity","A fila está cheia. Volta a tentar mais tarde.");
+      const who=or(body.phone ? eq(schema.orders.donorPhone,body.phone) : undefined, body.deviceId ? eq(schema.orders.deviceId,body.deviceId) : undefined, ip ? eq(schema.orders.ip,ip) : undefined);
+      if(!who) throw new AppError(400,"sender_required","Não foi possível identificar o envio. Tenta novamente.");
+      const [daily]=await tx.select({n:sql<string>`count(*)`}).from(schema.orders).where(and(eq(schema.orders.streamerId,s.id),who,gte(schema.orders.createdAt,startOfLuandaDay(ctx.now()))));
+      if(Number(daily!.n)>=settings.donorDailyMaxMessages) throw new AppError(429,"donor_limit","Atingiste o limite diário de mensagens. Tenta amanhã.");
+    }
     await tx.insert(schema.orders).values({
       id, streamerId: s.id, donorName, anonymous: body.anonymous || donorName === "Anónimo", donorPhone: body.phone ?? null, deviceId: body.deviceId ?? null,
       kind: body.kind, text, voiceId, effectId: body.effectId ?? null, priority: !!body.priority, audioTierSeconds: body.audioTierSeconds ?? null,

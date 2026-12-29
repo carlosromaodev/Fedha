@@ -8,7 +8,8 @@ import {
   Input,
   Conversation,
 } from "../streamer/Workspace";
-import { change } from "../../shared/api/resource";
+import type {PlatformInfo} from "@fedha/contracts";
+import { change, useResource } from "../../shared/api/resource";
 import { Stat, Field } from "../../shared/ui";
 import { kz } from "../../shared/lib/format";
 
@@ -323,6 +324,7 @@ export default function Operations() {
   return <View key={screen} screen={screen} />;
 }
 function View({ screen }: { screen: string }) {
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   const [filter, setFilter] = useState(""),
     [row, setRow] = useState<Row | null>(null);
   if (!screen)
@@ -330,14 +332,15 @@ function View({ screen }: { screen: string }) {
       <Panel title="Visão geral">
         <Data<{
           gmv: { today: number; month: number };
+          messages:{today:number;month:number};
           revenue: { month: number };
           pendingKyc: number;
           openFraudAlerts: number;
         }> path="/admin/overview">
           {(d) => (
             <div className="grid g2">
-              <Stat label="Volume hoje" value={d.gmv.today} />
-              <Stat label="Receita do mês" value={d.revenue.month} />
+              <Stat label={free?"Mensagens hoje":"Volume hoje"} value={free?String(d.messages.today):d.gmv.today} />
+              <Stat label={free?"Mensagens este mês":"Receita do mês"} value={free?String(d.messages.month):d.revenue.month} />
               <Stat
                 label="Verificações pendentes"
                 value={String(d.pendingKyc)}

@@ -210,7 +210,7 @@ export class PlaybackEngine {
       id: uuid(), event: "output_error", title: "A saída não conseguiu tocar",
       body: reason === "autoplay_blocked"
         ? "O navegador bloqueou o som. Abre o Player e toca em \"Ativar som\"."
-        : "O áudio não carregou. A mensagem foi marcada como falha técnica e o doador vai ser reembolsado.",
+        : this.ctx.env.FREE_LAUNCH ? "O áudio não carregou. A mensagem foi marcada como falha técnica." : "O áudio não carregou. A mensagem foi marcada como falha técnica e o doador vai ser reembolsado.",
     });
   }
 

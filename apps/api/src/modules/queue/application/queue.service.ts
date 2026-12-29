@@ -30,7 +30,7 @@ export function itemView(ctx: Ctx, o: Order, position: number | null): QueueItem
 }
 
 export async function queuedOrders(ctx: Ctx, s: Streamer) {
-  const rows = await ctx.db.select().from(schema.orders).where(and(eq(schema.orders.streamerId, s.id), eq(schema.orders.status, "queued")));
+  const rows = await ctx.db.select().from(schema.orders).where(and(eq(schema.orders.streamerId, s.id), eq(schema.orders.status, "queued"), ctx.env.FREE_LAUNCH ? eq(schema.orders.amount,0):undefined));
   return sortQueue(rows, s.queueOrder as "arrival" | "amount");
 }
 

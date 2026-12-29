@@ -9,6 +9,9 @@ import {
   useAction,
 } from "../../shared/api/resource";
 import "./account.css";
+import {MuthIdentityButton} from "./MuthIdentity";
+import {useResource} from "../../shared/api/resource";
+import type {PlatformInfo} from "@fedha/contracts";
 
 export const homeFor = (me: Me) =>
   me.role === "admin"
@@ -85,6 +88,7 @@ function AccountLayout({ step, back, onBack, children }: {
   onBack?: () => void;
   children: ReactNode;
 }) {
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   return (
     <main className="account-page">
       <aside className="account-scene">
@@ -98,7 +102,7 @@ function AccountLayout({ step, back, onBack, children }: {
                   <div className="account-ticket-top">
                     <span className="account-symbol" />
                     <span>Fedha <span className="account-brand-live">LIVE</span></span>
-                    <strong>3.000 Kz</strong>
+                    <strong>{free?"Grátis":"3.000 Kz"}</strong>
                   </div>
                   <div className="account-ticket-body">
                     <strong>Luana</strong>
@@ -137,7 +141,7 @@ function AccountLayout({ step, back, onBack, children }: {
               <nav aria-label="Principal">
                 <Link to="/">Início</Link>
                 <Link to="/widgets">Widgets</Link>
-                <Link to="/taxas">Taxas</Link>
+                {!free && <Link to="/taxas">Taxas</Link>}
                 <Link to="/ajuda">Ajuda</Link>
               </nav>
             </details>
@@ -275,8 +279,10 @@ export default function AccountFlow() {
   const [now, setNow] = useState(Date.now);
   const errorId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const free=!!useResource<PlatformInfo>("/public/platform").data?.freeLaunch;
   const login = stage === "entrar";
   const registering = stage === "registo";
+  const muthSignup=registering&&new URLSearchParams(location.search).get("muth")==="signup";
   const twoFactor = stage === "2fa";
   const verifying = stage === "verificar";
   const recovering = stage === "recuperar";
@@ -316,7 +322,7 @@ export default function AccountFlow() {
             devCodes?: { phone: string };
             unsentCodes?: string[];
           }
-        >("/auth/register", {
+        >(muthSignup ? "/auth/muth/register" : "/auth/register", {
           displayName: v("name"),
           birthDate: v("birthDate"),
           email: v("email"),
@@ -467,7 +473,7 @@ export default function AccountFlow() {
     : twoFactor && state.method === "totp"
       ? "Introduz o código da tua aplicação de autenticação."
       : reset ? "Usa o código recebido para escolher uma nova palavra-passe."
-        : registrationDetails ? "Define o endereço que vais partilhar na live." : desc;
+        : registrationDetails ? "Define o endereço que vais partilhar na live." : free && registering ? "Recebe mensagens e interage com a tua comunidade." : desc;
   const actionLabel = login ? "Entrar" : verifying || twoFactor ? "Confirmar"
     : recovering ? reset ? "Alterar palavra-passe" : "Pedir código"
       : registrationDetails ? "Criar conta" : "Continuar";
@@ -663,6 +669,9 @@ export default function AccountFlow() {
                 {submit.isPending ? <span className="account-spinner" /> : <ArrowRight size={20} />}
               </span>
             </button>
+            {login && <MuthIdentityButton intent="login"/>}
+            {registering && !registrationDetails && !muthSignup && <MuthIdentityButton intent="signup"/>}
+            {muthSignup && <p className="account-status" role="status">Conclui os dados da tua conta para associar a identidade MUTH.</p>}
             {login && <p className="account-footer">Ainda não tens conta? <Link to="/auth/registo">Criar conta</Link></p>}
             {registering && !registrationDetails && <p className="account-footer">Já tens conta? <Link to="/auth/entrar">Entrar</Link></p>}
           </>}
