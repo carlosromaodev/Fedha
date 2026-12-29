@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { ArrowLeft, ArrowRight, Menu, Check, Copy, Monitor, Smartphone, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { AuthResult, Me, Tokens } from "@fedha/contracts";
-import { ApiError, saveSession } from "../../shared/api/client";
+import { api, ApiError, saveSession } from "../../shared/api/client";
 import {
   change,
   queries,
@@ -284,6 +284,20 @@ export default function AccountFlow() {
   const login = stage === "entrar";
   const registering = stage === "registo";
   const muthSignup=registering&&new URLSearchParams(location.search).get("muth")==="signup";
+  // The URL is only a navigation hint. Only a fresh server-side, cookie-bound proof
+  // can unlock the signup form; no identity evidence is put in browser storage.
+  const [identityProof,setIdentityProof]=useState<"checking"|"verified"|"missing">("checking");
+  const [proofLocation,setProofLocation]=useState("");
+  useEffect(()=>{
+    if(!muthSignup){setIdentityProof("missing");return;}
+    setIdentityProof("checking");setProofLocation(location.key);
+    const controller=new AbortController();
+    void api<{verified:boolean}>("/auth/muth/signup-status",{signal:controller.signal})
+      .then(result=>{if(!controller.signal.aborted)setIdentityProof(result.verified===true?"verified":"missing");})
+      .catch(()=>{if(!controller.signal.aborted)setIdentityProof("missing");});
+    return ()=>controller.abort();
+  },[muthSignup,location.key]);
+  const canRegister=muthSignup&&proofLocation===location.key&&identityProof==="verified";
   const twoFactor = stage === "2fa";
   const verifying = stage === "verificar";
   const recovering = stage === "recuperar";
@@ -317,13 +331,14 @@ export default function AccountFlow() {
     };
     switch (stage) {
       case "registo": {
+        if(!canRegister)throw new Error("Confirma a tua identidade com a MUTH antes de criar a conta.");
         const t = await change<
           Tokens & {
             user: Me;
             devCodes?: { phone: string };
             unsentCodes?: string[];
           }
-        >(muthSignup ? "/auth/muth/register" : "/auth/register", {
+        >("/auth/muth/register", {
           displayName: v("name"),
           birthDate: v("birthDate"),
           email: v("email"),
@@ -432,7 +447,7 @@ export default function AccountFlow() {
 
   function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submit.isPending || resend.isPending || expiredEntry) return;
+    if (submit.isPending || resend.isPending || expiredEntry || (registering&&!canRegister)) return;
     resend.reset();
     setFeedbackAttempt((attempt) => attempt + 1);
     pulse(12);
@@ -482,6 +497,18 @@ export default function AccountFlow() {
     ? "/auth/entrar?convite=" + encodeURIComponent(state.invite)
     : "/auth/entrar";
 
+  if(registering&&!canRegister) return <AccountLayout step={0} back="/auth/entrar">
+    <section className="muth-signup-gate" aria-live="polite">
+      <span className="account-verify-mark"><ShieldCheck size={32}/></span>
+      <span className="muth-complete-label">PASSO 1 · IDENTIDADE OBRIGATÓRIA</span>
+      <h1>{muthSignup&&identityProof==="checking"?"A confirmar a tua identidade":"Confirma quem és."}</h1>
+      <p>Para criar uma conta na Fedha precisas de completar a verificação de identidade na MUTH Africa. A MUTH trata dos documentos e da verificação facial; a Fedha recebe apenas a confirmação necessária.</p>
+      <ol className="muth-signup-steps"><li><span>1</span><div><b>Verifica a identidade na MUTH</b><small>Segue o processo seguro na plataforma MUTH.</small></div></li><li><span>2</span><div><b>Volta para a Fedha</b><small>Completa os dados da conta e confirma o contacto.</small></div></li></ol>
+      {muthSignup&&identityProof==="missing"&&<p className="account-feedback" role="alert">Não encontrámos uma verificação válida nesta sessão. Repete a confirmação na MUTH.</p>}
+      {muthSignup&&identityProof==="checking"?<div className="muth-complete-progress" role="status" aria-label="A verificar"><i/></div>:<MuthIdentityButton intent="signup"/>}
+      <p className="account-footer">Já tens conta? <Link to="/auth/entrar">Entrar</Link></p>
+    </section>
+  </AccountLayout>;
   return (
     <AccountLayout step={step} back={recovering || twoFactor ? returnToLogin : undefined}
       onBack={registrationDetails ? () => {
@@ -668,8 +695,8 @@ export default function AccountFlow() {
               </span>
             </button>
             {login && <MuthIdentityButton intent="login"/>}
-            {registering && !registrationDetails && !muthSignup && <MuthIdentityButton intent="signup"/>}
-            {muthSignup && <p className="account-status" role="status">Conclui os dados da tua conta para associar a identidade MUTH.</p>}
+            {canRegister && <p className="account-status muth-proof-ok" role="status"><ShieldCheck size={17}/> Identidade confirmada pela MUTH. Completa os dados da tua conta.</p>}
+            {registering&&error&&<Link to="/auth/registo" className="account-text-button">Voltar à confirmação de identidade</Link>}
             {login && <p className="account-footer">Ainda não tens conta? <Link to="/auth/registo">Criar conta</Link></p>}
             {registering && !registrationDetails && <p className="account-footer">Já tens conta? <Link to="/auth/entrar">Entrar</Link></p>}
           </>}

@@ -15,7 +15,10 @@ export function MuthIdentityButton({ intent }: { intent: "login" | "link" | "sig
   const linked=!!connection.data?.linked;
   const [pending,setPending]=useState(false), [error,setError]=useState("");
   const [credentials,setCredentials]=useState(false), [password,setPassword]=useState(""), [code,setCode]=useState("");
-  if (!status.data?.enabled || (intent==="signup" && status.data.signupEnabled===false)) return null;
+  if (!status.data?.enabled || (intent==="signup" && status.data.signupEnabled===false)) {
+    if(intent!=="signup")return null;
+    return <div className="muth-auth" role="status"><p className="account-status">{status.isPending?"A confirmar disponibilidade da MUTH…":"A verificação de identidade pela MUTH não está disponível neste momento. Não é possível criar uma conta sem a confirmação."}</p>{!status.isPending&&<button type="button" className="muth-auth-button" onClick={()=>void status.refetch()}>Tentar de novo <ArrowUpRight size={17}/></button>}</div>;
+  }
   async function start() {
     if(intent==="link"&&!credentials){setCredentials(true);return;}
     setPending(true); setError("");
@@ -36,7 +39,7 @@ export function MuthIdentityButton({ intent }: { intent: "login" | "link" | "sig
     {credentials && <div className="stack"><label>Palavra-passe atual<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><label>Código 2FA (se ativo)<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label></div>}
     <button className="muth-auth-button" type="button" disabled={pending || (credentials&&!password)} onClick={start}>
       <ShieldCheck size={21} aria-hidden="true"/>
-      <span><b>{pending?"A ligar…":intent==="login"?"Entrar com MUTH":intent==="signup"?"Criar conta com MUTH":linked?"Desassociar identidade MUTH":"Associar identidade MUTH"}</b><small>Identidade segura · MUTH Africa</small></span>
+      <span><b>{pending?"A ligar…":intent==="login"?"Entrar com MUTH":intent==="signup"?"Confirmar identidade na MUTH":linked?"Desassociar identidade MUTH":"Associar identidade MUTH"}</b><small>Identidade segura · MUTH Africa</small></span>
       <ArrowUpRight size={17} aria-hidden="true"/>
     </button>
     {error && <p role="alert">{error}</p>}
@@ -48,8 +51,12 @@ export function MuthComplete() {
   const nav=useNavigate(), started=useRef(false), [error,setError]=useState("");
   useEffect(()=>{
     if(started.current)return; started.current=true;
+    if(new URLSearchParams(location.search).get("muth")==="error"){setError("A confirmação foi interrompida ou não foi concluída. Podes tentar novamente.");return;}
     void api<Result>("/auth/muth/complete",{method:"POST",json:{}}).then(async r=>{
-      if("signupRequired" in r){nav("/auth/registo?muth=signup",{replace:true});return;}
+      if("signupRequired" in r){
+        if(r.verifiedIdentity!==true)throw Error("A identidade ainda não foi confirmada. Completa a verificação na MUTH e tenta novamente.");
+        nav("/auth/registo?muth=signup",{replace:true});return;
+      }
       if("linked" in r){ await queries.invalidateQueries(); nav("/painel/conta",{replace:true}); return; }
       if("challengeToken" in r){nav("/auth/2fa",{replace:true,state:{challengeToken:r.challengeToken,method:r.method,keep:false}});return;}
       if(!("accessToken" in r))throw Error("Não foi possível validar a identidade.");
@@ -58,5 +65,5 @@ export function MuthComplete() {
       nav(homeFor(me),{replace:true});
     }).catch(e=>setError(e instanceof Error?e.message:"Não foi possível concluir a ligação."));
   },[nav]);
-  return <main className="muth-complete"><Link to="/" className="account-brand"><span className="account-symbol"/>Fedha <span className="account-brand-live">LIVE</span></Link><section className="muth-complete-card" aria-live="polite"><span className="muth-complete-symbol" data-error={!!error}>{error?<CircleAlert size={40}/>:<ShieldCheck size={40}/>}</span><span className="muth-complete-label">FEDHA × MUTH · IDENTIDADE SEGURA</span><h1>{error?"Não foi possível entrar":"A confirmar a tua identidade"}</h1><p>{error||"A ligação segura está a ser concluída. Aguarda um instante."}</p>{error?<Link className="account-action" to="/auth/entrar">Voltar a entrar <ArrowUpRight size={18}/></Link>:<div className="muth-complete-progress" role="status" aria-label="A aguardar confirmação"><i/></div>}</section></main>;
+  return <main className="muth-complete"><Link to="/" className="account-brand"><span className="account-symbol"/>Fedha <span className="account-brand-live">LIVE</span></Link><section className="muth-complete-card" aria-live="polite"><span className="muth-complete-symbol" data-error={!!error}>{error?<CircleAlert size={40}/>:<ShieldCheck size={40}/>}</span><span className="muth-complete-label">FEDHA × MUTH · IDENTIDADE SEGURA</span><h1>{error?"Não foi possível entrar":"A confirmar a tua identidade"}</h1><p>{error||"A ligação segura está a ser concluída. Aguarda um instante."}</p>{error?<><Link className="account-action" to="/auth/registo">Repetir verificação para criar conta <ArrowUpRight size={18}/></Link><Link to="/auth/entrar" className="account-footer">Voltar a entrar</Link></>:<div className="muth-complete-progress" role="status" aria-label="A aguardar confirmação"><i/></div>}</section></main>;
 }
