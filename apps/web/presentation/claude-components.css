@@ -11,9 +11,11 @@
 .fl-simbolo { display: inline-block; width: 1em; height: 1em; background: currentColor; flex: none; -webkit-mask: url(/claude-assets/877f0ca6-e688-414d-86ec-250ebcc01c7d.svg) center/contain no-repeat; mask: url(/claude-assets/877f0ca6-e688-414d-86ec-250ebcc01c7d.svg) center/contain no-repeat; }
 
 /* C01 Marca */
-.fl-logo { display: inline-flex; align-items: center; gap: .5em; font-size: 22px; line-height: 1; letter-spacing: -.04em; white-space: nowrap; color: inherit; text-decoration: none; }
-.fl-logo .fl-simbolo { font-size: 1.35em; color: var(--cor-acento); }
-.fl-logo b { font-weight: 600; } .fl-logo span:last-child { font-weight: 300; margin-left: -.24em; }
+/* Approved dossier cover lockup: wordmark 27pt, LIVE 11pt, symbol 14mm (1.46982em). */
+.fl-logo { display: inline-flex; align-items: center; gap: .21em; font-size: 22px; line-height: 1; letter-spacing: -.07em; white-space: nowrap; color: inherit; text-decoration: none; }
+.fl-logo .fl-simbolo { font-size: 1.46982em; color: var(--cor-acento); }
+.fl-logo b { font-weight: 600; }
+.fl-logo span:last-child { font-size: calc(1em * 11 / 27); font-weight: 400; letter-spacing: .08em; margin-left: .26em; line-height: 1; }
 
 /* C02 Botão de arrastar */
 .fl-arrastar { --alt: 58px; --p: 0px; position: relative; display: flex; align-items: center; width: 100%; height: var(--alt); padding: 0; border: 0; border-radius: var(--raio-pill); overflow: hidden; background: var(--cor-acao); color: var(--cor-sobre-acao); font-weight: 600; font-size: var(--letra-destaque); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
