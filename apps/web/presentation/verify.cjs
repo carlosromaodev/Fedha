@@ -20,7 +20,9 @@ const server=http.createServer((req,res)=>{
    await p.goto(base+'/',{waitUntil:'networkidle'});
    await p.getByRole('heading',{name:'Dinheiro que se ouve.'}).waitFor();
    if(process.env.PRESENTATION_QA_OUTPUT) await p.screenshot({path:path.join(process.env.PRESENTATION_QA_OUTPUT,'fedha-new-'+width+'.png'),animations:'disabled'});
-   assert.deepEqual(await p.locator('a:not([href^="#"])').evaluateAll(a=>a.map(e=>e.getAttribute('href')).sort()),['/privacidade','/termos'],'Only approved legal links');
+   assert.deepEqual(await p.locator('a:not([href^="#"])').evaluateAll(a=>a.map(e=>e.getAttribute('href')).sort()),['/privacidade','/termos','https://app.fedha.live/auth/entrar','https://app.fedha.live/auth/registo','https://app.fedha.live/auth/registo','https://app.fedha.live/auth/registo'],'Only approved legal and prelaunch access links');
+   assert(await p.getByRole('link',{name:'Entrar',exact:true}).isVisible(),'Login link visible');
+   assert(await p.getByRole('link',{name:'Criar conta',exact:true}).first().isVisible(),'Registration link visible');
    assert.equal(await p.locator('footer form :is(input,button):not(:disabled)').count(),0,'Footer operational');
    assert.equal(await p.locator('iframe').count(),0,'No linked page iframes');
    const metrics=await p.evaluate(()=>({vw:innerWidth,sw:document.documentElement.scrollWidth,bw:document.body.scrollWidth, fonts:document.fonts.check('600 20px Sora')}));

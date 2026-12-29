@@ -376,10 +376,10 @@ export default class HomeClaude extends React.Component {
       "href": "#contas"
     }, "Contas"), h("a", {
       "href": "#perguntas"
-    }, "Perguntas")), h("span", {
-      "className": "h-entrar preview-disabled",
-      "aria-disabled": "true"
-    }, "Em breve"))), h("main", {}, h("section", {
+    }, "Perguntas")), h("a", {
+      "className": "h-entrar",
+      "href": "https://app.fedha.live/auth/entrar"
+    }, "Entrar"))), h("main", {}, h("section", {
       "className": "h-abre",
       "id": "inicio",
       "data-screen-label": "Home · Abertura"
@@ -420,10 +420,10 @@ export default class HomeClaude extends React.Component {
       "className": "h-abre__fala"
     }, h("p", {
       "className": "h-p"
-    }, "Em breve, a malta poderá pagar em Kwanza para te mandar uma mensagem. A tua live mostra-a e lê-a em voz alta."), h("span", {
-      "className": "h-cta preview-disabled",
-      "aria-disabled": "true"
-    }, "Em breve", h("span", {
+    }, "Em breve, a malta poderá pagar em Kwanza para te mandar uma mensagem. A tua live mostra-a e lê-a em voz alta."), h("a", {
+      "className": "h-cta",
+      "href": "https://app.fedha.live/auth/registo"
+    }, "Criar conta", h("span", {
       "className": "h-cta__bola"
     }, h("span", {
       "className": "fl-simbolo"
@@ -431,7 +431,7 @@ export default class HomeClaude extends React.Component {
       "className": "fl-simbolo"
     }))), h("p", {
       "className": "preview-note"
-    }, "Pré-lançamento · Demonstração da experiência.")), h("div", {
+    }, "Pré-lançamento · Consulta as páginas de acesso. O registo, a entrada e os pagamentos ainda não estão activos.")), h("div", {
       "className": "fl-talao fl-talao--sinal h-talao",
       "aria-label": "Demonstração local de mensagem, sem pagamento"
     }, h("div", {
@@ -1379,10 +1379,9 @@ export default class HomeClaude extends React.Component {
       "aria-hidden": "true"
     }, h("span", {
       "className": "fl-simbolo"
-    })), h("h2", {}, "A tua próxima live", h("br", {}), "vai soar diferente."), h("span", {
-      "aria-disabled": "true",
-      "className": "preview-disabled"
-    }, "Em breve", h("span", {}, h("span", {
+    })), h("h2", {}, "A tua próxima live", h("br", {}), "vai soar diferente."), h("a", {
+      "href": "https://app.fedha.live/auth/registo"
+    }, "Criar conta", h("span", {}, h("span", {
       "className": "fl-simbolo"
     }), h("span", {
       "className": "fl-simbolo"
@@ -1427,11 +1426,11 @@ export default class HomeClaude extends React.Component {
       "className": "preview-disabled"
     }, "Suporte · em breve")), h("p", {
       "className": "h-pe__f"
-    }, "© 2026 CAVINOVA · Fedha Live · Talatona, Luanda. Pré-lançamento."))), h("span", {
-      "className": "h-cta h-atalho preview-disabled",
+    }, "© 2026 CAVINOVA · Fedha Live · Talatona, Luanda. Pré-lançamento."))), h("a", {
+      "className": "h-cta h-atalho",
       "ref": v.atalho,
-      "aria-disabled": "true"
-    }, "Em breve", h("span", {
+      "href": "https://app.fedha.live/auth/registo"
+    }, "Criar conta", h("span", {
       "className": "h-cta__bola"
     }, h("span", {
       "className": "fl-simbolo"

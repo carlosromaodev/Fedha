@@ -40,3 +40,10 @@
   .h-ecra__q[data-cena="largo"] { aspect-ratio: 3/4; }
 }
 .h-ecra__q[data-cena="alto"] { background-size: auto 125%; }
+
+/* Read-only public access pages; account operations remain unavailable. */
+.h-topo .h-entrar { color:var(--branco); font-weight:600; border-bottom:1px solid transparent; }
+.h-topo .h-entrar:hover { border-bottom-color:var(--sinal); }
+@media (max-width:900px) {
+  .h-topo .h-entrar { display:inline-flex; min-height:44px; }
+}
