@@ -166,9 +166,9 @@ it("public production gate fails closed without an approved real client and segr
  DATABASE_URL:"postgresql://fedha:fake@fedha-production-db:5432/fedha_production",JWT_SECRET:"synthetic-secret",ENCRYPTION_KEY:"a".repeat(64),
  PUBLIC_WEB_URL:"https://app.fedha.live",MUTH_OIDC_CLIENT_ID:"fake-live-lab-only",MUTH_OIDC_CLIENT_SECRET:"fake",
  MUTH_OIDC_REDIRECT_URI:"https://app.fedha.live/v1/auth/muth/callback",MUTH_OIDC_RETURN_URL:"https://app.fedha.live/auth/muth/complete",
- SMS_PROVIDER:"http",SMS_HTTP_URL:"https://relay.example.test",SANDBOX_AUTO_CONFIRM_MS:"0"};
+ SMS_PROVIDER:"http",SMS_HTTP_URL:"http://fedha-production-sms-relay:8080/v1/send",SMS_HTTP_TOKEN:"x".repeat(48),EMAIL_PROVIDER:"resend",RESEND_API_KEY:"synthetic-only",SANDBOX_AUTO_CONFIRM_MS:"0"};
  expect(loadEnv(e).PUBLIC_SIGNUP_ENABLED).toBe(true);
- for(const x of [{MUTH_OIDC_ENABLED:"false"},{MUTH_OIDC_PRODUCTION_APPROVED:"false"},{FREE_LAUNCH:"false"},{DATABASE_URL:"postgresql://fedha:fake@db:5432/fedha"},{MUTH_OIDC_CLIENT_ID:"app-16dc38e4cdbda328"},{SANDBOX_AUTO_CONFIRM_MS:"5000"},{APPYPAY_CLIENT_SECRET:"synthetic"}])
+ for(const x of [{MUTH_OIDC_ENABLED:"false"},{MUTH_OIDC_PRODUCTION_APPROVED:"false"},{FREE_LAUNCH:"false"},{DATABASE_URL:"postgresql://fedha:fake@db:5432/fedha"},{MUTH_OIDC_CLIENT_ID:"app-16dc38e4cdbda328"},{SANDBOX_AUTO_CONFIRM_MS:"5000"},{APPYPAY_CLIENT_SECRET:"synthetic"},{SMS_HTTP_TOKEN:"short"},{SMS_HTTP_URL:"https://external.example.test"},{OMBALA_API_TOKEN:"synthetic"},{EMAIL_PROVIDER:"console"}])
    expect(()=>loadEnv({...e,...x})).toThrow();
 });
 it("public signup requires signed real proof before details/register, never accepts sandbox or forged UI state",async()=>{

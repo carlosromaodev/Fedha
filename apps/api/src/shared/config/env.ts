@@ -110,7 +110,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         env.PAYMENTS_MCX_PROVIDER !== "sandbox" || env.PAYMENTS_REFERENCE_PROVIDER !== "sandbox" ||
         env.PAYMENTS_CARD_PROVIDER !== "sandbox" || env.PAYMENTS_WALLET_PROVIDER !== "sandbox" ||
         env.SANDBOX_AUTO_CONFIRM_MS !== 0 ||
-        env.APPYPAY_CLIENT_SECRET || env.PROXYPAY_API_KEY || env.EMIS_GPO_TOKEN) {
+        env.APPYPAY_CLIENT_SECRET || env.PROXYPAY_API_KEY || env.EMIS_GPO_TOKEN ||
+        env.SMS_PROVIDER !== "http" || env.SMS_HTTP_URL !== "http://fedha-production-sms-relay:8080/v1/send" ||
+        !env.SMS_HTTP_TOKEN || env.SMS_HTTP_TOKEN.length < 32 ||
+        env.OMBALA_API_TOKEN ||
+        env.EMAIL_PROVIDER !== "resend" || !env.RESEND_API_KEY ||
+        env.WHATSAPP_PROVIDER !== "console") {
       throw new Error("Cadastro público exige fase gratuita, cliente MUTH LIVE aprovado e base de produção segregada.");
     }
   }
