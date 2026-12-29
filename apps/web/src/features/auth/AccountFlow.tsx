@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, Menu } from "lucide-react";
+import { ArrowLeft, ArrowRight, Menu, Check, Copy, Monitor, Smartphone, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { AuthResult, Me, Tokens } from "@fedha/contracts";
 import { ApiError, saveSession } from "../../shared/api/client";
@@ -56,7 +56,7 @@ const stages: Record<string, [number | undefined, string, string]> = {
     "Enviamos um código para o contacto da tua conta.",
   ],
 };
-const steps = ["Conta", "Telemóvel", "Link", "Plataformas", "Identidade"];
+const steps = ["Conta", "Telemóvel", "Link", "Plataformas"];
 const platforms = [
   ["tiktok", "TikTok"],
   ["youtube", "YouTube"],
@@ -106,7 +106,7 @@ function AccountLayout({ step, back, onBack, children }: {
                   </div>
                   <div className="account-ticket-body">
                     <strong>Luana</strong>
-                    <small>VOZ PREMIUM · NZINGA</small>
+                    <small>EXEMPLO DE MENSAGEM · VOZ NZINGA</small>
                     <p>Feliz aniversário DJ Nelo, és o maior!</p>
                   </div>
                 </div>
@@ -117,8 +117,8 @@ function AccountLayout({ step, back, onBack, children }: {
               <p className="account-display">Cria a tua<br /><strong>página.</strong></p>
               <ol className="account-steps">
                 {steps.map((label, index) => (
-                  <li key={label} data-current={index === step}>
-                    <span>{index + 1}</span>{label}
+                  <li key={label} data-current={index === step} data-done={index < step}>
+                    <span>{index < step ? <Check size={16}/> : index + 1}</span>{label}
                   </li>
                 ))}
               </ol>
@@ -149,7 +149,7 @@ function AccountLayout({ step, back, onBack, children }: {
         </header>
         {step !== undefined && (
           <div className="account-progress" role="progressbar" aria-label="Progresso do registo"
-            aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step + 1}>
+            aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
             {steps.map((label, index) => <span key={label} data-complete={index <= step} />)}
           </div>
         )}
@@ -273,6 +273,7 @@ export default function AccountFlow() {
   const [registrationDetails, setRegistrationDetails] = useState(false);
   const state = location.state ?? {};
   const [handle, setHandle] = useState(String(state.handle ?? ""));
+  const [linkCopied,setLinkCopied]=useState(false);
   const [recoveryCode, setRecoveryCode] = useState(false);
   const [feedbackAttempt, setFeedbackAttempt] = useState(0);
   const [resendAfter, setResendAfter] = useState<number>(state.resendAfter ?? 0);
@@ -418,7 +419,7 @@ export default function AccountFlow() {
   const error = submit.error ?? resend.error;
   const apiError = submit.error instanceof ApiError ? submit.error : undefined;
   const registrationField = registering && !registrationDetails &&
-    ["displayName", "phone", "password"].includes(apiError?.field ?? "") ? apiError?.field : undefined;
+    ["displayName", "phone", "email", "birthDate", "password"].includes(apiError?.field ?? "") ? apiError?.field : undefined;
   const wrongLogin = login && apiError?.code === "invalid_credentials";
   const wrongCode = apiError?.field === "code" || apiError?.code === "otp_invalid";
   function invalidField(name: string) {
@@ -443,7 +444,7 @@ export default function AccountFlow() {
     const form = e.currentTarget;
     const data = new FormData(form);
     if (registering) {
-      for (const name of ["name", "phone", "password"]) {
+      for (const name of ["name", "phone", "email", "birthDate", "password"]) {
         const field = form.elements.namedItem(name);
         if (field instanceof HTMLInputElement) data.set(name, field.value);
       }
@@ -451,7 +452,7 @@ export default function AccountFlow() {
     submit.mutate(data, {
       onError: (failure) => {
         if (registering && failure instanceof ApiError &&
-            ["displayName", "phone", "password"].includes(failure.field ?? "")) {
+            ["displayName", "phone", "email", "birthDate", "password"].includes(failure.field ?? "")) {
           setRegistrationDetails(false);
         }
       },
@@ -493,7 +494,7 @@ export default function AccountFlow() {
         <div className="account-fields">
           <div className="account-intro">
             <div key={registrationDetails ? "registration-details" : reset ? "reset" : stage} className="account-heading">
-              {twoFactor && <div className="account-verify-mark" aria-hidden="true"><span className="account-symbol" /></div>}
+              {(twoFactor||verifying||recovering) && <div className="account-verify-mark" aria-hidden="true">{twoFactor||verifying?<ShieldCheck size={29}/>:<LockKeyhole size={29}/>}</div>}
               <h1 ref={heading} tabIndex={-1}>{accountTitle}</h1>
               <p>{expiredEntry ? "Entra de novo para receber ou introduzir o teu código." : accountDesc}</p>
             </div>
@@ -511,10 +512,14 @@ export default function AccountFlow() {
                   <Input name="name" label="Nome público" min={2} max={40} autoComplete="nickname"
                     invalid={invalidField("displayName")} errorId={errorId}
                     errorMessage={registrationField === "displayName" ? error?.message : undefined} />
+                  <Input name="birthDate" label="Data de nascimento" type="date" autoComplete="bday"
+                    invalid={invalidField("birthDate")} errorId={errorId} />
                   <Input name="phone" label="Telemóvel" type="tel" autoComplete="tel" initial="+244 "
                     pattern="(?:\+?244|00244)?[ .\-]*9(?:[ .\-]*[0-9]){8}"
                     hint="Recebes um código por SMS." invalid={invalidField("phone")} errorId={errorId}
                     errorMessage={registrationField === "phone" ? error?.message : undefined} />
+                  <Input name="email" label="Email" type="email" autoComplete="email"
+                    invalid={invalidField("email")} errorId={errorId} />
                   <Input
                     name="password"
                     label="Palavra-passe"
@@ -531,8 +536,7 @@ export default function AccountFlow() {
                 </fieldset>
                 <fieldset className="account-registration-fields" hidden={!registrationDetails} disabled={!registrationDetails}
                   aria-label="Dados para concluir o registo">
-                  <Input name="email" label="Email" type="email" autoComplete="email"
-                    invalid={invalidField("email")} errorId={errorId} />
+                  <div className="account-public-preview"><span className="account-symbol"/><div><small>O TEU ENDEREÇO NA LIVE</small><b>fedha.live/{handle||"o-teu-nome"}</b></div></div>
                   <Input
                     name="handle"
                     label="Endereço da página"
@@ -540,9 +544,8 @@ export default function AccountFlow() {
                     pattern="[a-z0-9_.]{3,30}"
                     invalid={invalidField("handle")}
                     errorId={errorId}
+                    onValueChange={setHandle}
                   />
-                  <Input name="birthDate" label="Data de nascimento" type="date" autoComplete="bday"
-                    invalid={invalidField("birthDate")} errorId={errorId} />
                   <label className="account-terms">
                     <input type="checkbox" required name="terms" /> Aceito os termos
                     de utilização.
@@ -615,35 +618,30 @@ export default function AccountFlow() {
                 {handle && <div className="account-link-preview">
                   <span className="account-preview-avatar" aria-hidden="true">{(state.name || handle).charAt(0).toUpperCase()}</span>
                   <div><b>{state.name || handle}</b><small>fedha.live/{handle}</small></div>
+                  {state.handle===handle && <button type="button" className="account-preview-copy" aria-label="Copiar endereço" onClick={async()=>{try{await navigator.clipboard.writeText(`https://fedha.live/${handle}`);setLinkCopied(true);}catch{setLinkCopied(false);}}}>{linkCopied?<Check size={18}/>:<Copy size={18}/>}</button>}
                 </div>}
               </>
             )}
             {stage === "boas-vindas" && (
               <>
-                <div className="account-platforms" role="group" aria-label="Plataforma">
+                <div className="account-platforms cloud-platform-rows" role="group" aria-label="Plataforma principal">
                     {platforms.map(([value, name], index) => (
                       <label key={value}>
                         <input type="radio" name="platform" value={value} defaultChecked={index === 0} onChange={() => pulse(8)} />
-                        <span aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
-                        {name}
+                        <span className="platform-symbol" aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
+                        <div><b>{name}</b><small>Plataforma principal</small></div><i className="platform-choice"><Check size={15}/></i>
                       </label>
                     ))}
                 </div>
-                <div className="account-field">
-                  <label htmlFor="account-device">Equipamento</label>
-                  <div className="account-field-line">
-                    <select name="device" id="account-device">
-                      <option value="pc">Computador</option>
-                      <option value="telemovel">Telemóvel</option>
-                    </select>
-                    <ChevronDown size={18} aria-hidden="true" />
-                  </div>
-                </div>
+                <fieldset className="account-equipment"><legend>Equipamento</legend><div>
+                 <label><input type="radio" name="device" value="pc" defaultChecked/><Monitor size={19}/><span>Computador</span></label>
+                 <label><input type="radio" name="device" value="telemovel"/><Smartphone size={19}/><span>Telemóvel</span></label>
+                </div></fieldset>
               </>
             )}
             {recovering &&
               (reset ? (
-                <Input
+                <><Input
                   name="password"
                   label="Nova palavra-passe"
                   type="password"
@@ -654,7 +652,7 @@ export default function AccountFlow() {
                   hint="8 caracteres ou mais, com letra e número."
                   invalid={invalidField("newPassword")}
                   errorId={errorId}
-                />
+                /><p className="account-security-note"><LockKeyhole size={17}/> As outras sessões abertas ficam terminadas quando alteras a palavra-passe.</p></>
               ) : (
                 <Input name="identifier" label="Telemóvel ou email" min={3} autoComplete="username" />
               ))}
