@@ -1,7 +1,7 @@
 "use strict";
 const crypto=require("node:crypto"),https=require("node:https"),fs=require("node:fs"),path=require("node:path");
 const HOST="piloto.muth.africa:8444", ORIGIN="https://"+HOST, MUTH="https://piloto.muth.africa:8445";
-const HOME="/piloto-identidade", RETURN=ORIGIN+HOME+"/retorno", COOKIE="__Host-fedha_research", TTL=1200;
+const HOME="/piloto-identidade", RETURN=ORIGIN+HOME+"/retorno", COOKIE="__Host-fedha_research", TTL=1800;
 const random=()=>crypto.randomBytes(32).toString("base64url");
 const hash=s=>crypto.createHash("sha256").update(s).digest("hex");
 const same=(a,b)=>typeof a==="string"&&typeof b==="string"&&a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -42,7 +42,7 @@ function makeApp({key,access,exchange,now=()=>Date.now(),secure=true}){
    if(req.method==="POST"&&u.pathname===HOME+"/iniciar"){
      if(req.headers.origin!==ORIGIN||session.status!=="initial")return fail(res);
      const state=random(),nonce=random();session.state=state;session.status="started";
-     const t=ticket({state,nonce,exp:Math.floor(Math.min(session.expires,now()+600000)/1000),returnUri:RETURN},key);
+     const t=ticket({state,nonce,exp:Math.floor(Math.min(session.expires,now()+1200000)/1000),returnUri:RETURN},key);
      return go(res,MUTH+"/pilot/start?ticket="+encodeURIComponent(t));
    }
    if(req.method==="GET"&&u.pathname===HOME+"/retorno"){
