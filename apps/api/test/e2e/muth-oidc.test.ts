@@ -1,0 +1,134 @@
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { buildApp } from "../../src/app";
+import { eq } from "drizzle-orm";
+import { schema } from "../../src/shared/database/client";
+import { MUTH_ISSUER, verifyMuthIdToken } from "../../src/modules/auth/application/muth-oidc";
+const origin = "https://fedha.test", client = "fedha-test", callback = origin + "/v1/auth/muth/callback";
+const now = Date.now(), seconds = Math.floor(now / 1000);
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), use: "sig", alg: "RS256", kid: "test" };
+const idToken = (claims: Record<string, unknown>, header: Record<string, unknown> = {}) => {
+  const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const msg = enc({ alg: "RS256", kid: "test", ...header }) + "." + enc(claims);
+  return msg + "." + sign("RSA-SHA256", Buffer.from(msg), privateKey).toString("base64url");
+};
+const payload = { iss: MUTH_ISSUER, aud: client, sub: "pairwise-test-subject", nonce: "nonce", iat: seconds, exp: seconds + 600 };
+const mockJwks: typeof fetch = async () => new Response(JSON.stringify({ keys: [jwk] }));
+let built: Awaited<ReturnType<typeof buildApp>>;
+let authorize: URL;
+let subject = payload.sub;
+let exchanges = 0;
+const body = { displayName: "Pessoa Teste", handle: "pessoa_teste", email: "pessoa@example.test", phone: "923555019", password: "SenhaTeste123", birthDate: "1995-01-01", acceptTerms: true };
+beforeAll(async () => {
+  built = await buildApp({ logger: false, now: () => new Date(now), env: {
+    NODE_ENV: "test", DATABASE_URL: "memory://", TTS_PROVIDER: "mock", JOBS_ENABLED: "false",
+    PUBLIC_WEB_URL: origin, MUTH_OIDC_ENABLED: "true", MUTH_OIDC_CLIENT_ID: client,
+    MUTH_OIDC_CLIENT_SECRET: "fake-only", MUTH_OIDC_REDIRECT_URI: callback, MUTH_OIDC_RETURN_URL: origin + "/auth/muth/complete",
+  }});
+  vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+    if (url === MUTH_ISSUER + "/oauth/jwks") return mockJwks(url, options);
+    if (url !== MUTH_ISSUER + "/oauth/token") throw new Error("Unexpected external request");
+    exchanges++;
+    const fields = options!.body as URLSearchParams;
+    expect(fields.get("redirect_uri")).toBe(callback);
+    expect(fields.get("grant_type")).toBe("authorization_code");
+    expect(createHash("sha256").update(fields.get("code_verifier")!).digest("base64url")).toBe(authorize.searchParams.get("code_challenge"));
+    expect(options?.redirect).toBe("error");
+    const access = "fake-access-token";
+    return new Response(JSON.stringify({ access_token: access, id_token: idToken({
+      ...payload, sub: subject, nonce: authorize.searchParams.get("nonce"),
+      at_hash: createHash("sha256").update(access).digest().subarray(0,16).toString("base64url"),
+      muth_verified_identity: { name: "Never retained", document_number: "FAKE-DO-NOT-STORE", document_type: "bi", verified_at: new Date(now).toISOString() },
+      user_ref: "fake-partner-ref",
+    }) }));
+  });
+}, 30_000);
+afterAll(async () => { vi.unstubAllGlobals(); await built?.app.close(); });
+async function begin(intent: "signup" | "login" | "link", token?: string, password?: string) {
+  const r = await built.app.inject({method:"POST", url:"/v1/auth/muth/start", headers:{ origin, ...(token ? { authorization:"Bearer " + token } : {}) }, payload:{intent, ...(password ? {currentPassword:password} : {})}});
+  expect(r.statusCode, r.body).toBe(200);
+  authorize = new URL(r.json().authorizationUrl);
+  expect(authorize.origin).toBe(MUTH_ISSUER);
+  expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(authorize.searchParams.get("scope")).not.toContain("offline_access");
+  const c = r.headers["set-cookie"] as string;
+  expect(c).toContain("HttpOnly"); expect(c).toContain("Secure"); expect(c).toContain("SameSite=Lax");
+  return { cookie:c.split(";")[0]!, state:authorize.searchParams.get("state")! };
+}
+const callbackUrl = (state: string) => "/v1/auth/muth/callback?" + new URLSearchParams({code:"synthetic-code",state,iss:MUTH_ISSUER});
+it("strictly verifies signed claims, rejects issuer/aud/nonce/expiry/algorithm/sandbox", async () => {
+  const call = (c:Record<string,unknown>, h?:Record<string,unknown>) => verifyMuthIdToken(idToken(c,h),client,"nonce",now,mockJwks);
+  expect(await call(payload)).toEqual({subject:payload.sub,identityRef:null,identityVerifiedAt:null});
+  for (const wrong of [{iss:"https://evil.test"},{aud:"wrong"},{nonce:"wrong"},{exp:seconds-1},{iat:seconds+360},{muth_verified_identity:{sandbox:true}}]) await expect(call({...payload,...wrong})).rejects.toThrow();
+  await expect(call(payload,{alg:"HS256"})).rejects.toThrow();
+  await expect(verifyMuthIdToken(idToken(payload).replace(/.$/,"!"),client,"nonce",now,mockJwks)).rejects.toThrow();
+});
+it("registers explicitly, consumes state once, stores only minimized references, logs in linked subject", async () => {
+  const f = await begin("signup");
+  const bad = await built.app.inject({url:callbackUrl(f.state), headers:{cookie:"__Host-fedha_muth=" + "a".repeat(43)}});
+  expect(bad.headers.location).toContain("muth=error");
+  expect(exchanges).toBe(0);
+  const ok = await built.app.inject({url:callbackUrl(f.state), headers:{cookie:f.cookie}});
+  expect(ok.headers.location).toContain("muth=complete");
+  expect(exchanges).toBe(1);
+  const replay = await built.app.inject({url:callbackUrl(f.state), headers:{cookie:f.cookie}});
+  expect(replay.headers.location).toContain("muth=error");
+  expect(exchanges).toBe(1);
+  const prompt = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:f.cookie}});
+  expect(prompt.json()).toEqual({signupRequired:true,verifiedIdentity:true});
+  const created = await built.app.inject({method:"POST",url:"/v1/auth/muth/register",headers:{origin,cookie:f.cookie},payload:body});
+  expect(created.statusCode,created.body).toBe(201);
+  expect(created.json().accessToken).toBeTruthy();
+  const rows = await built.ctx.db.select().from(schema.muthIdentities);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({subject:payload.sub,identityRef:"fake-partner-ref",userId:created.json().user.id});
+  expect(JSON.stringify(rows)).not.toContain("FAKE-DO-NOT-STORE");
+  expect(JSON.stringify(rows)).not.toContain("fake-access-token");
+  expect(created.json().user.streamer.kycStatus).toBe("not_started");
+  const g = await begin("login");
+  await built.app.inject({url:callbackUrl(g.state),headers:{cookie:g.cookie}});
+  const login = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:g.cookie}});
+  expect(login.statusCode,login.body).toBe(200);
+  expect(login.json().user.id).toBe(created.json().user.id);
+  const replayLogin = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:g.cookie}});
+  expect(replayLogin.statusCode).toBe(401);
+});
+it("rejects unknown subject (no email match or automatic linking) and cross-origin starts", async () => {
+  subject = "unknown-pairwise-subject";
+  const f = await begin("login");
+  await built.app.inject({url:callbackUrl(f.state),headers:{cookie:f.cookie}});
+  const r = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:f.cookie}});
+  expect(r.statusCode).toBe(401);
+  expect((await built.ctx.db.select().from(schema.muthIdentities)).length).toBe(1);
+  const cross = await built.app.inject({method:"POST",url:"/v1/auth/muth/start",headers:{origin:"https://evil.test"},payload:{intent:"login"}});
+  expect(cross.statusCode).toBe(403);
+});
+
+it("links only an explicitly reauthenticated existing account, preserves 2FA, and unlinks", async () => {
+  subject = "linked-second-subject";
+  const created = await built.app.inject({method:"POST",url:"/v1/auth/register",payload:{...body,handle:"pessoa_dois",email:"two@example.test",phone:"923555020"}});
+  expect(created.statusCode,created.body).toBe(201);
+  const account = created.json();
+  const headers = {origin, authorization:"Bearer " + account.accessToken};
+  const denied = await built.app.inject({method:"POST",url:"/v1/auth/muth/start",headers,payload:{intent:"link",currentPassword:"wrong"}});
+  expect(denied.statusCode).toBe(401);
+  const f = await begin("link",account.accessToken,body.password);
+  await built.app.inject({url:callbackUrl(f.state),headers:{cookie:f.cookie}});
+  const noSession = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:f.cookie}});
+  expect(noSession.statusCode).toBe(401);
+  const linked = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{...headers,cookie:f.cookie}});
+  expect(linked.json()).toMatchObject({linked:true,verifiedIdentity:true});
+  const status = await built.app.inject({url:"/v1/auth/muth/connection",headers});
+  expect(status.json()).toMatchObject({linked:true,identityProofRecordedAt:new Date(now).toISOString()});
+  await built.ctx.db.update(schema.users).set({twoFactorMethod:"totp"}).where(eq(schema.users.id,account.user.id));
+  const g = await begin("login");
+  await built.app.inject({url:callbackUrl(g.state),headers:{cookie:g.cookie}});
+  const challenge = await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:g.cookie}});
+  expect(challenge.json()).toMatchObject({twoFactorRequired:true,method:"totp"});
+  expect(challenge.json().accessToken).toBeUndefined();
+  await built.ctx.db.update(schema.users).set({twoFactorMethod:null}).where(eq(schema.users.id,account.user.id));
+  const unlink = await built.app.inject({method:"DELETE",url:"/v1/auth/muth/connection",headers,payload:{currentPassword:body.password}});
+  expect(unlink.json()).toEqual({linked:false});
+  expect((await built.ctx.db.select().from(schema.muthIdentities)).length).toBe(1);
+});

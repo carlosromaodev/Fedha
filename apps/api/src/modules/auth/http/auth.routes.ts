@@ -10,11 +10,13 @@ import type { Ctx } from "../../../shared/context";
 import { schema } from "../../../shared/database/client";
 import { meta, requireAuth, user } from "../../../shared/http/auth";
 import * as auth from "../application/auth.service";
+import { muthRoutes } from "./muth.routes";
 import { isHandleAvailable } from "../../streamers/application/streamers.service";
 
 const dev = (ctx: Ctx, code: string | undefined) => (code && (ctx.env.DEV_EXPOSE_OTP || ctx.env.NODE_ENV === "test") ? { devCode: code } : {});
 
 export async function authRoutes(app: FastifyInstance, ctx: Ctx) {
+  await muthRoutes(app, ctx);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const strict = { rateLimit: { max: 10, timeWindow: "1 minute" } };
   const authed = { preHandler: requireAuth(ctx) };
