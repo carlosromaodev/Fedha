@@ -1,0 +1,13 @@
+# Ensaio integrado Fedha → MUTH → Fedha — somente LAN, pesquisa
+
+Este portal separado não é o fluxo OIDC de produção nem cria conta. Usa a marca do Fedha e um único link inicial HTTPS de uso único; encaminha para a captura de pesquisa MUTH sem pedir outro código. O retorno técnico mostra somente cancelamento ou término de ensaio, sempre com verificação oficial pendente. Nunca há KYC, cadastro, acesso de criador, pagamento, áudio ou armazenamento de BI/selfie no Fedha.
+
+- Servir exclusivamente no endereço LAN aprovado do MateBook, porta 8444, com certificado CA válido de `piloto.muth.africa`. MUTH research utiliza porta 8445, bind LAN. Não abrir firewall público, VPS, Traefik, Vercel ou domínio raiz.
+- Chave HMAC temporária e token inicial gerados na RAM local, permissões 0600, sem impressão, Git, upload ou cópia da chave TLS. Certificado/chave permanecem locais. O token inicial é destinado só ao titular, expira e é consumido uma vez; no primeiro GET, redirecciona a URL limpa e cria cookie HttpOnly/Secure/SameSite Strict. Sem logs de URL.
+- Fedha assina ticket com JSON `{state,nonce,exp,returnUri}` e HMAC-SHA256 de payload base64url. Expiração ≤600s, exacta callback HTTPS, state/nonce aleatórios. MUTH valida ticket e cria sessão própria. A própria MUTH pede consentimento e gere a captura.
+- Após término/cancelamento, MUTH retorna um código opaco de uso único e state. Fedha troca via HTTPS directo à LAN, valida CA/hostname e usa segredo de handoff como bearer. Só aceita resposta `{outcome,research:true,verified:false}`; não aceita campos extras, prova positiva ou atributos pessoais. Browser state obrigatório, replay rejeitado. A sessão toda expira em 20 minutos.
+- O serviço de pesquisa tem de encerrar e destruir dados de captura RAM após terminar, de acordo com a implementação MUTH. Não usar prova de pesquisa para identidade real. Não abrir o piloto a outras pessoas nem publicar o endpoint.
+- Configuração apenas local: `PILOT_SHARED_KEY_FILE`, `PILOT_ACCESS_FILE`, `PILOT_LAN_IP`, `PILOT_TLS_CERT`, `PILOT_TLS_KEY`; apontam para ficheiros locais temporários e um IP privado. Nunca incluir valores ou ficheiros de segredos no código. Execute `node infra/private-research-pilot/fedha.cjs` apenas depois de configurar e verificar o parceiro de pesquisa local.
+- Teste sintético: `node --test infra/private-research-pilot/fedha.test.cjs`. Teste integrado manual 29/12/2026: TLS CA válido nas duas portas, acesso único, MUTH página de verificação, cancelamento sem câmera, callback/troca autenticada, resultado Fedha e replay 403. O teste não confirma captura física, consentimento real nem qualidade de biometria.
+
+A versão pública continua bloqueada até aprovação MUTH LIVE e prova oficial efectivamente validada.
