@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app";
 import { eq } from "drizzle-orm";
 import { schema } from "../../src/shared/database/client";
+import { loadEnv } from "../../src/shared/config/env";
 import { MUTH_ISSUER, verifyMuthIdToken } from "../../src/modules/auth/application/muth-oidc";
 const origin = "https://fedha.test", client = "fedha-test", callback = origin + "/v1/auth/muth/callback";
 const now = Date.now(), seconds = Math.floor(now / 1000);
@@ -18,6 +19,7 @@ const mockJwks: typeof fetch = async () => new Response(JSON.stringify({ keys: [
 let built: Awaited<ReturnType<typeof buildApp>>;
 let authorize: URL;
 let subject = payload.sub;
+let proofMode: "verified" | "missing" | "sandbox" = "verified";
 let exchanges = 0;
 const body = { displayName: "Pessoa Teste", handle: "pessoa_teste", email: "pessoa@example.test", phone: "923555019", password: "SenhaTeste123", birthDate: "1995-01-01", acceptTerms: true };
 beforeAll(async () => {
@@ -39,8 +41,8 @@ beforeAll(async () => {
     return new Response(JSON.stringify({ access_token: access, id_token: idToken({
       ...payload, sub: subject, nonce: authorize.searchParams.get("nonce"),
       at_hash: createHash("sha256").update(access).digest().subarray(0,16).toString("base64url"),
-      ...(authorize.searchParams.get("scope")?.includes("muth.verified_identity") ? {
-        muth_verified_identity: { verified: true, document_type: "bi", verified_at: new Date(now).toISOString() },
+      ...(proofMode !== "missing" && authorize.searchParams.get("scope")?.includes("muth.verified_identity") ? {
+        muth_verified_identity: { verified: true, document_type: "bi", verified_at: new Date(now).toISOString(), ...(proofMode === "sandbox" ? {sandbox:true} : {}) },
         user_ref: "fake-pairwise-partner-ref",
       } : {}),
     }) }));
@@ -157,4 +159,40 @@ it("links only an explicitly reauthenticated existing account, preserves 2FA, an
   const unlink = await built.app.inject({method:"DELETE",url:"/v1/auth/muth/connection",headers,payload:{currentPassword:body.password}});
   expect(unlink.json()).toEqual({linked:false});
   expect((await built.ctx.db.select().from(schema.muthIdentities)).length).toBe(1);
+});
+
+it("public production gate fails closed without an approved real client and segregated DB",()=>{
+ const e={NODE_ENV:"production",PUBLIC_SIGNUP_ENABLED:"true",MUTH_OIDC_ENABLED:"true",FREE_LAUNCH:"true",MUTH_OIDC_PRODUCTION_APPROVED:"true",
+ DATABASE_URL:"postgresql://fedha:fake@fedha-production-db:5432/fedha_production",JWT_SECRET:"synthetic-secret",ENCRYPTION_KEY:"a".repeat(64),
+ PUBLIC_WEB_URL:"https://app.fedha.live",MUTH_OIDC_CLIENT_ID:"fake-live-lab-only",MUTH_OIDC_CLIENT_SECRET:"fake",
+ MUTH_OIDC_REDIRECT_URI:"https://app.fedha.live/v1/auth/muth/callback",MUTH_OIDC_RETURN_URL:"https://app.fedha.live/auth/muth/complete",
+ SMS_PROVIDER:"http",SMS_HTTP_URL:"https://relay.example.test",SANDBOX_AUTO_CONFIRM_MS:"0"};
+ expect(loadEnv(e).PUBLIC_SIGNUP_ENABLED).toBe(true);
+ for(const x of [{MUTH_OIDC_ENABLED:"false"},{MUTH_OIDC_PRODUCTION_APPROVED:"false"},{FREE_LAUNCH:"false"},{DATABASE_URL:"postgresql://fedha:fake@db:5432/fedha"},{MUTH_OIDC_CLIENT_ID:"app-16dc38e4cdbda328"},{SANDBOX_AUTO_CONFIRM_MS:"5000"},{APPYPAY_CLIENT_SECRET:"synthetic"}])
+   expect(()=>loadEnv({...e,...x})).toThrow();
+});
+it("public signup requires signed real proof before details/register, never accepts sandbox or forged UI state",async()=>{
+ built.ctx.env.PUBLIC_SIGNUP_ENABLED=true;
+ try{
+  const publicBody={...body, handle:"public_verified",email:"public@example.test",phone:"923555022"};
+  expect((await built.app.inject({method:"POST",url:"/v1/auth/register",payload:publicBody})).statusCode).toBe(403);
+  expect((await built.app.inject({url:"/v1/auth/muth/signup-status"})).json()).toEqual({verified:false});
+  subject="public-sandbox-subject";proofMode="sandbox";
+  const sandbox=await begin("signup");const bad=await built.app.inject({url:callbackUrl(sandbox.state),headers:{cookie:sandbox.cookie}});
+  expect(bad.headers.location).toContain("muth=error");
+  expect((await built.app.inject({method:"POST",url:"/v1/auth/muth/register",headers:{origin,cookie:sandbox.cookie},payload:publicBody})).statusCode).toBe(401);
+  subject="public-unverified-subject";proofMode="missing";
+  const absent=await begin("signup");await built.app.inject({url:callbackUrl(absent.state),headers:{cookie:absent.cookie}});
+  expect((await built.app.inject({url:"/v1/auth/muth/signup-status",headers:{cookie:absent.cookie}})).json()).toEqual({verified:false});
+  const denied=await built.app.inject({method:"POST",url:"/v1/auth/muth/register",headers:{origin,cookie:absent.cookie},payload:publicBody});
+  expect(denied.statusCode).toBe(403);
+  expect((await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:absent.cookie}})).statusCode).toBe(403);
+  subject="public-verified-subject";proofMode="verified";
+  const good=await begin("signup");await built.app.inject({url:callbackUrl(good.state),headers:{cookie:good.cookie}});
+  expect((await built.app.inject({url:"/v1/auth/muth/signup-status",headers:{cookie:good.cookie}})).json()).toEqual({verified:true});
+  expect((await built.app.inject({method:"POST",url:"/v1/auth/muth/complete",headers:{origin,cookie:good.cookie}})).json()).toEqual({signupRequired:true,verifiedIdentity:true});
+  const created=await built.app.inject({method:"POST",url:"/v1/auth/muth/register",headers:{origin,cookie:good.cookie},payload:publicBody});
+  expect(created.statusCode).toBe(201);expect(created.json().user.streamer.kycStatus).toBe("not_started");
+  expect((await built.app.inject({url:"/v1/auth/muth/signup-status",headers:{cookie:good.cookie}})).json()).toEqual({verified:false});
+ }finally{built.ctx.env.PUBLIC_SIGNUP_ENABLED=false;proofMode="verified";}
 });

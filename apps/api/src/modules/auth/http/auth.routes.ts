@@ -6,6 +6,7 @@ import {
   LoginBody, RefreshBody, RegisterBody, ResendOtpBody, ResetPasswordBody, TwoFactorVerifyBody, UpdateMeBody, VerifyCodeBody,
 } from "@fedha/contracts";
 import { eq } from "drizzle-orm";
+import { forbidden } from "../../../shared/errors/app-error";
 import type { Ctx } from "../../../shared/context";
 import { schema } from "../../../shared/database/client";
 import { meta, requireAuth, user } from "../../../shared/http/auth";
@@ -22,7 +23,11 @@ export async function authRoutes(app: FastifyInstance, ctx: Ctx) {
   const authed = { preHandler: requireAuth(ctx) };
 
   // ----------------------------------------------------------- A1 / A2
-  r.post("/v1/auth/register", { schema: { body: RegisterBody }, config: strict }, async (req, reply) => reply.status(201).send(await auth.register(ctx, req.body, meta(req))));
+  r.post("/v1/auth/register", { schema: { body: RegisterBody }, config: strict }, async (req, reply) => {
+    if (ctx.env.NODE_ENV === "production" || ctx.env.PUBLIC_SIGNUP_ENABLED)
+      throw forbidden("Cria a tua conta através da verificação de identidade MUTH.", "muth_signup_required");
+    return reply.status(201).send(await auth.register(ctx, req.body, meta(req)));
+  });
   r.get("/v1/auth/handle-available", { schema: { querystring: z.object({ handle: z.string() }) } }, async (req) => {
     const p = Handle.safeParse(req.query.handle);
     if (!p.success) return { handle: req.query.handle, available: false, reason: p.error.issues[0]!.message };

@@ -36,6 +36,11 @@ async function localAuth(ctx: Ctx, req: FastifyRequest) {
   return auth;
 }
 
+const signupEnabled = (ctx: Ctx) => muth.muthEnabled(ctx) && (ctx.env.NODE_ENV !== "production" || ctx.env.PUBLIC_SIGNUP_ENABLED);
+const requiresProof = (ctx: Ctx) => ctx.env.NODE_ENV === "production" || ctx.env.PUBLIC_SIGNUP_ENABLED;
+const verified = (row: {identityRef: string|null; identityVerifiedAt: Date|null}) => !!row.identityRef && !!row.identityVerifiedAt;
+const noProof = () => forbidden("Conclui a verificação do Bilhete de Identidade, rosto e prova de vida na MUTH antes de criar a conta.", "muth_identity_required");
+
 export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
   if (muth.muthEnabled(ctx)) {
     const purge = setInterval(() => { void muth.cleanupMuthRequests(ctx).catch(() => undefined); }, 60_000);
@@ -43,7 +48,15 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
     app.addHook("onClose", async () => clearInterval(purge));
   }
   const config = { rateLimit: { max: 10, timeWindow: "1 minute" } };
-  app.get("/v1/auth/muth/status", async (_req, reply) => safe(reply).send({ enabled: muth.muthEnabled(ctx) }));
+  app.get("/v1/auth/muth/status", async (_req, reply) => safe(reply).send({ enabled: muth.muthEnabled(ctx), signupEnabled: signupEnabled(ctx) }));
+  app.get("/v1/auth/muth/signup-status", { config }, async (req, reply) => {
+    safe(reply);
+    if (!signupEnabled(ctx)) return reply.send({ verified: false });
+    try {
+      const row = await muth.readMuthRequest(ctx, browser(req));
+      return reply.send({ verified: row.intent === "signup" && verified(row) && !await muth.identityForSubject(ctx, row.subject!) });
+    } catch { return reply.send({ verified: false }); }
+  });
   app.get("/v1/auth/muth/connection", async (req, reply) => {
     const auth = await localAuth(ctx, req);
     const linked = await ctx.db.query.muthIdentities.findFirst({ where: eq(schema.muthIdentities.userId, auth.user.id) });
@@ -68,6 +81,7 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
     const p = Start.safeParse(req.body);
     if (!p.success) throw badRequest("muth_invalid", "Pedido inválido.");
     const { intent, currentPassword, code } = p.data;
+    if (intent === "signup" && !signupEnabled(ctx)) throw forbidden("O cadastro ainda não está disponível.", "signup_disabled");
     let local: { userId: string; sessionId: string } | undefined;
     if (intent === "link") {
       const auth = await localAuth(ctx, req);
@@ -101,8 +115,10 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
     origin(ctx, req);
     const row = await muth.readMuthRequest(ctx, browser(req));
     if (row.intent === "signup") {
+      if (!signupEnabled(ctx)) throw forbidden("O cadastro ainda não está disponível.", "signup_disabled");
+      if (requiresProof(ctx) && !verified(row)) { await muth.consumeMuthRequest(ctx, row); reply.header("Set-Cookie", cookie("", 0)); throw noProof(); }
       if (await muth.identityForSubject(ctx, row.subject!)) throw conflict("muth_already_linked", "Já tens uma conta Fedha ligada. Escolhe entrar.");
-      return safe(reply).send({ signupRequired: true, verifiedIdentity: !!row.identityRef });
+      return safe(reply).send({ signupRequired: true, verifiedIdentity: verified(row) });
     }
     // Authenticated linking requires the very same session that requested the action.
     if (row.intent === "link") {
@@ -121,6 +137,7 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
   });
   app.post("/v1/auth/muth/register", { config }, async (req, reply) => {
     origin(ctx, req);
+    if (!signupEnabled(ctx)) throw forbidden("O cadastro ainda não está disponível.", "signup_disabled");
     const body = RegisterBody.safeParse(req.body);
     if (!body.success) {
       const i = body.error.issues[0]!;
@@ -128,6 +145,7 @@ export async function muthRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     const row = await muth.readMuthRequest(ctx, browser(req));
     if (row.intent !== "signup" || !row.subject) throw forbidden();
+    if (requiresProof(ctx) && !verified(row)) throw noProof();
     if (await muth.identityForSubject(ctx, row.subject)) throw conflict("muth_already_linked", "Já tens uma conta Fedha ligada.");
     const binding = await muth.consumeMuthRequest(ctx, row);
     // Common registration enforces age, duplicate identifiers, terms and original OTP.

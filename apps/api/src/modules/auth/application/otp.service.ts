@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, count } from "drizzle-orm";
 import { schema } from "../../../shared/database/client";
 import type { Ctx } from "../../../shared/context";
 import { badRequest, tooMany, unavailable } from "../../../shared/errors/app-error";
@@ -30,6 +30,19 @@ export async function sendOtp(ctx: Ctx, input: { target: string; purpose: OtpPur
     orderBy: desc(schema.otpCodes.createdAt),
   });
   if (last && now.getTime() - last.createdAt.getTime() < COOLDOWN_MS) throw tooMany("Espera um minuto antes de pedir outro código.");
+  // In the public launch, keep attempted sends (including failures) in the
+  // existing OTP record and cap all purposes per destination. No provider call
+  // occurs after quota rejection. Gateway-level persistent limits are required too.
+  if (ctx.env.PUBLIC_SIGNUP_ENABLED && !input.target.includes("@")) {
+    const recent = await ctx.db.select({ n: count() }).from(schema.otpCodes)
+      .where(and(eq(schema.otpCodes.target, input.target), gt(schema.otpCodes.createdAt, new Date(now.getTime() - 60 * 60_000))));
+    const daily = await ctx.db.select({ n: count() }).from(schema.otpCodes)
+      .where(and(eq(schema.otpCodes.target, input.target), gt(schema.otpCodes.createdAt, new Date(now.getTime() - 24 * 60 * 60_000))));
+    const total = await ctx.db.select({ n: count() }).from(schema.otpCodes)
+      .where(gt(schema.otpCodes.createdAt, new Date(now.getTime() - 60 * 60_000)));
+    if ((recent[0]?.n ?? 0) >= 3 || (daily[0]?.n ?? 0) >= 8 || (total[0]?.n ?? 0) >= 120)
+      throw tooMany("Limite de códigos atingido. Tenta mais tarde.");
+  }
   const code = numericCode(6);
   const id = uuid();
   await ctx.db.insert(schema.otpCodes).values({
@@ -42,8 +55,13 @@ export async function sendOtp(ctx: Ctx, input: { target: string; purpose: OtpPur
     else await ctx.messenger.sms(input.target, msg);
   } catch (err) {
     // O código não saiu: apagamo-lo para a pessoa poder pedir outro já, sem esperar o minuto de intervalo.
-    await ctx.db.delete(schema.otpCodes).where(eq(schema.otpCodes.id, id));
-    ctx.log.error({ err, purpose: input.purpose }, "envio de código falhou");
+    if (ctx.env.PUBLIC_SIGNUP_ENABLED) {
+      await ctx.db.update(schema.otpCodes).set({ expiresAt: now }).where(eq(schema.otpCodes.id, id));
+      ctx.log.warn({ purpose: input.purpose }, "envio de código falhou");
+    } else {
+      await ctx.db.delete(schema.otpCodes).where(eq(schema.otpCodes.id, id));
+      ctx.log.error({ err, purpose: input.purpose }, "envio de código falhou");
+    }
     throw unavailable("otp_send_failed", input.target.includes("@") ? "Não conseguimos enviar o email agora. Tenta de novo daqui a pouco." : "Não conseguimos enviar o SMS agora. Confirma o número e tenta de novo daqui a pouco.");
   }
   return ctx.env.DEV_EXPOSE_OTP || ctx.env.NODE_ENV === "test" ? code : undefined;

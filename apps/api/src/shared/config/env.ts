@@ -34,6 +34,9 @@ const Env = z.object({
 
   // Entrar com MUTH: permanece desligado até provisionamento de um cliente próprio.
   MUTH_OIDC_ENABLED: bool.default(false),
+  // Public registration is OFF unless a separately approved production client and database are ready.
+  PUBLIC_SIGNUP_ENABLED: bool.default(false),
+  MUTH_OIDC_PRODUCTION_APPROVED: bool.default(false),
   MUTH_OIDC_ISSUER: z.literal("https://muth.africa").default("https://muth.africa"),
   MUTH_OIDC_CLIENT_ID: z.string().min(1).optional(),
   MUTH_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
@@ -96,6 +99,20 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const env = Env.parse(source);
   if (env.TTS_PROVIDER === "elevenlabs" && !(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_NZINGA && env.ELEVENLABS_VOICE_KANDIMBA && env.ELEVENLABS_VOICE_NGOLA)) {
     throw new Error("Configura a chave ElevenLabs e os IDs das vozes Nzinga, Kandimba e Ngola.");
+  }
+  if (env.PUBLIC_SIGNUP_ENABLED && !env.MUTH_OIDC_ENABLED) throw new Error("Cadastro público exige MUTH.");
+  if (env.NODE_ENV === "production" && env.PUBLIC_SIGNUP_ENABLED) {
+    const db = new URL(env.DATABASE_URL ?? "invalid:");
+    if (!env.FREE_LAUNCH || !env.MUTH_OIDC_PRODUCTION_APPROVED || env.SEED_DEMO || env.DEV_EXPOSE_OTP ||
+        env.MUTH_OIDC_CLIENT_ID === "app-16dc38e4cdbda328" ||
+        db.hostname !== "fedha-production-db" || db.pathname !== "/fedha_production" ||
+        env.PUBLIC_WEB_URL !== "https://app.fedha.live" ||
+        env.PAYMENTS_MCX_PROVIDER !== "sandbox" || env.PAYMENTS_REFERENCE_PROVIDER !== "sandbox" ||
+        env.PAYMENTS_CARD_PROVIDER !== "sandbox" || env.PAYMENTS_WALLET_PROVIDER !== "sandbox" ||
+        env.SANDBOX_AUTO_CONFIRM_MS !== 0 ||
+        env.APPYPAY_CLIENT_SECRET || env.PROXYPAY_API_KEY || env.EMIS_GPO_TOKEN) {
+      throw new Error("Cadastro público exige fase gratuita, cliente MUTH LIVE aprovado e base de produção segregada.");
+    }
   }
   if (env.MUTH_OIDC_ENABLED) {
     if (!env.MUTH_OIDC_CLIENT_ID || !env.MUTH_OIDC_CLIENT_SECRET || !env.MUTH_OIDC_REDIRECT_URI || !env.MUTH_OIDC_RETURN_URL) throw new Error("Configura o cliente, segredo, callback e retorno HTTPS do MUTH.");
