@@ -24,3 +24,7 @@ Fedha valida JWS RS256/JWKS, issuer/audience, PKCE, state, nonce, exp, iat e bin
 `python3 -m unittest test_import_secret.py` no directório do receptor valida apenas modo/atomicidade e envelope sintético. O laboratório `apps/api/test/interop/muth-live-gate.ts` executa MUTH FastAPI ASGI real e Fedha PGlite isolado com conta/cliente/segredo/JWKS todos sintéticos, sem tráfego externo. Um cliente marcado LIVE de laboratório pode concluir o exchange real, mas, sem documento/rosto/prova de vida, o Fedha deve negar a criação de conta. Não simula nem promete aprovação biométrica real.
 
 Não abrir cadastro, SMS, pagamentos ou acesso autenticado até MUTH LIVE emitir a prova válida de uma jornada autorizada e todos os bloqueios anteriores serem revistos.
+
+## Ensaio do motor e consentimento (30-12-2026)
+
+`engine_consent_lab.py` é um teste de integração descartável, executado na imagem instalada MUTH com modelos de pesquisa montados somente para leitura, SQLite em memória, ausência de rede externa e fornecedor de e-mail simulado. Cria exclusivamente um cliente e conta sintéticos dentro do processo, não utiliza a consola real nem altera aprovações. Verifica login de conta, confirmação de e-mail, MFA, autorização OIDC, consentimento de captura recusado/aceite, início de sessão de captura, rejeição de conclusão sem BI/rosto e cancelamento. O teste não envia fotos, não cria qualquer identidade, não autoriza publicação.
