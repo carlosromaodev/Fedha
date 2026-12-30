@@ -7,7 +7,7 @@ let built:Awaited<ReturnType<typeof buildApp>>;
 beforeAll(async()=>{built=await buildApp({env,logger:false});},30000);
 afterAll(async()=>built.app.close());
 it("prelaunch cannot be combined with signup, provider credentials or money",()=>{
- for(const x of [{PUBLIC_SIGNUP_ENABLED:"true"},{MUTH_OIDC_ENABLED:"true"},{FREE_LAUNCH:"false"},{SEED_DEMO:"true"},{OMBALA_API_TOKEN:"fake"},{RESEND_API_KEY:"fake"},{SANDBOX_AUTO_CONFIRM_MS:"5000"}])expect(()=>loadEnv({...env,...x})).toThrow();
+ for(const x of [{PUBLIC_SIGNUP_ENABLED:"true"},{MUTH_OIDC_ENABLED:"true"},{FREE_LAUNCH:"false"},{SEED_DEMO:"true"},{OMBALA_API_TOKEN:"fake"},{RESEND_API_KEY:"fake"},{EMAIL_HTTP_TOKEN:"x".repeat(48)},{EMAIL_HTTP_URL:"http://fedha-production-email-relay:8080/v1/send"},{SANDBOX_AUTO_CONFIRM_MS:"5000"}])expect(()=>loadEnv({...env,...x})).toThrow();
 });
 it("only read-only health, platform and auth availability accessible, no accounts or messages",async()=>{
  expect((await built.app.inject({url:"/health"})).statusCode).toBe(200);

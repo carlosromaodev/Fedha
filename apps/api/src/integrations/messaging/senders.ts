@@ -27,7 +27,9 @@ export interface MessengerCfg {
   OMBALA_API_TOKEN?: string;
   SMS_HTTP_URL?: string;
   SMS_HTTP_TOKEN?: string;
-  EMAIL_PROVIDER: "console" | "resend";
+  EMAIL_PROVIDER: "console" | "resend" | "http";
+  EMAIL_HTTP_URL?: string;
+  EMAIL_HTTP_TOKEN?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM: string;
   WHATSAPP_PROVIDER: "console" | "evolution" | "meta";
@@ -62,7 +64,9 @@ export class DefaultMessenger implements Messenger {
   readonly smsProvider: SmsProvider;
   readonly whatsappProvider: WhatsAppProvider;
 
+  private readonly emailFetch: FetchLike;
   constructor(private cfg: MessengerCfg, private log: Log, opts: { fetch?: FetchLike } = {}) {
+    this.emailFetch = opts.fetch ?? fetch;
     this.smsProvider = buildSmsProvider(cfg, log, opts.fetch);
     this.whatsappProvider = buildWhatsAppProvider(cfg, log, opts.fetch);
   }
@@ -78,7 +82,7 @@ export class DefaultMessenger implements Messenger {
     return {
       sms: { provider: this.smsProvider.name, missing: this.smsProvider.missing() },
       whatsapp: { provider: this.whatsappProvider.name, missing: this.whatsappProvider.missing() },
-      email: { provider: this.cfg.EMAIL_PROVIDER, missing: this.cfg.EMAIL_PROVIDER === "resend" && !this.cfg.RESEND_API_KEY ? ["RESEND_API_KEY"] : [] },
+      email: { provider: this.cfg.EMAIL_PROVIDER, missing: this.cfg.EMAIL_PROVIDER === "resend" && !this.cfg.RESEND_API_KEY ? ["RESEND_API_KEY"] : this.cfg.EMAIL_PROVIDER === "http" ? [!this.cfg.EMAIL_HTTP_URL && "EMAIL_HTTP_URL", (!this.cfg.EMAIL_HTTP_TOKEN || this.cfg.EMAIL_HTTP_TOKEN.length < 32) && "EMAIL_HTTP_TOKEN"].filter(Boolean) : [] },
     };
   }
 
@@ -90,8 +94,23 @@ export class DefaultMessenger implements Messenger {
 
   async email(to: string, subject: string, text: string) {
     this.record({ channel: "email", to, subject, text });
-    if (this.cfg.EMAIL_PROVIDER === "resend" && this.cfg.RESEND_API_KEY) {
-      const res = await fetch("https://api.resend.com/emails", {
+    if (this.cfg.EMAIL_PROVIDER === "http") {
+      if (!this.cfg.EMAIL_HTTP_URL || !this.cfg.EMAIL_HTTP_TOKEN || this.cfg.EMAIL_HTTP_TOKEN.length < 32) {
+        throw new Error("Relay de email não configurado");
+      }
+      const res = await this.emailFetch(this.cfg.EMAIL_HTTP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.EMAIL_HTTP_TOKEN}` },
+        body: JSON.stringify({ to, subject, text }),
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`Relay de email falhou: ${res.status}`);
+      return;
+    }
+    if (this.cfg.EMAIL_PROVIDER === "resend") {
+      if (!this.cfg.RESEND_API_KEY) throw new Error("Resend não configurado");
+      const res = await this.emailFetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.RESEND_API_KEY}` },
         body: JSON.stringify({ from: this.cfg.EMAIL_FROM, to, subject, text }),
@@ -99,6 +118,7 @@ export class DefaultMessenger implements Messenger {
       if (!res.ok) throw new Error(`Email falhou: ${res.status}`);
       return;
     }
+    if (this.cfg.NODE_ENV === "production") throw new Error("Envio de email desativado");
     this.log.info({ to, subject, text }, "[email]");
   }
 

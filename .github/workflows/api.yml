@@ -3,10 +3,10 @@ name: API
 
 on:
   pull_request:
-    paths: ["apps/api/**", "packages/contracts/**", "pnpm-lock.yaml", ".github/workflows/api.yml"]
+    paths: ["apps/api/**", "packages/contracts/**", "infra/production-sms/**", "infra/production-email/**", "pnpm-lock.yaml", ".github/workflows/api.yml"]
   push:
     branches: [main]
-    paths: ["apps/api/**", "packages/contracts/**", "pnpm-lock.yaml", ".github/workflows/api.yml"]
+    paths: ["apps/api/**", "packages/contracts/**", "infra/production-sms/**", "infra/production-email/**", "pnpm-lock.yaml", ".github/workflows/api.yml"]
 
 jobs:
   test:
@@ -26,3 +26,6 @@ jobs:
         run: pnpm --filter @fedha/api typecheck
       - name: Testes (preços, filtros, fila, webhook, ledger, widgets)
         run: pnpm --filter @fedha/api test
+
+      - name: Testes dos relays privados (sem envios reais)
+        run: node --test infra/production-sms/relay.test.cjs infra/production-email/relay.test.cjs

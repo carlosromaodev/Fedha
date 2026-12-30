@@ -81,7 +81,9 @@ const Env = z.object({
   OMBALA_API_TOKEN: z.string().optional(),
   SMS_HTTP_URL: z.string().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
-  EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
+  EMAIL_PROVIDER: z.enum(["console", "resend", "http"]).default("console"),
+  EMAIL_HTTP_URL: z.string().optional(),
+  EMAIL_HTTP_TOKEN: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Fedha Live <nao-responder@fedha.live>"),
   /** WhatsApp: "evolution" (Evolution API self-hosted, como no UOR Connect), "meta" (Cloud API oficial) ou "console". */
@@ -104,7 +106,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (env.PUBLIC_PRELAUNCH && (env.PUBLIC_SIGNUP_ENABLED || env.MUTH_OIDC_ENABLED || !env.FREE_LAUNCH ||
       env.SEED_DEMO || env.DEV_EXPOSE_OTP || env.JOBS_ENABLED || env.ADMIN_EMAIL || env.ADMIN_PASSWORD ||
       env.SMS_PROVIDER !== "http" || env.SMS_HTTP_URL !== "http://127.0.0.1:9/disabled" ||
-      env.SMS_HTTP_TOKEN || env.OMBALA_API_TOKEN || env.RESEND_API_KEY ||
+      env.SMS_HTTP_TOKEN || env.OMBALA_API_TOKEN || env.RESEND_API_KEY || env.EMAIL_HTTP_TOKEN || env.EMAIL_HTTP_URL ||
       env.EMAIL_PROVIDER !== "console" || env.WHATSAPP_PROVIDER !== "console" ||
       env.PAYMENTS_MCX_PROVIDER !== "sandbox" || env.PAYMENTS_REFERENCE_PROVIDER !== "sandbox" ||
       env.PAYMENTS_WALLET_PROVIDER !== "sandbox" || env.PAYMENTS_CARD_PROVIDER !== "sandbox" ||
@@ -128,7 +130,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         env.SMS_PROVIDER !== "http" || env.SMS_HTTP_URL !== "http://fedha-production-sms-relay:8080/v1/send" ||
         !env.SMS_HTTP_TOKEN || env.SMS_HTTP_TOKEN.length < 32 ||
         env.OMBALA_API_TOKEN ||
-        env.EMAIL_PROVIDER !== "resend" || !env.RESEND_API_KEY ||
+        env.EMAIL_PROVIDER !== "http" || env.EMAIL_HTTP_URL !== "http://fedha-production-email-relay:8080/v1/send" ||
+        !env.EMAIL_HTTP_TOKEN || env.EMAIL_HTTP_TOKEN.length < 32 || env.RESEND_API_KEY ||
         env.WHATSAPP_PROVIDER !== "console") {
       throw new Error("Cadastro público exige fase gratuita, cliente MUTH LIVE aprovado e base de produção segregada.");
     }
@@ -153,6 +156,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.SMS_PROVIDER === "console") throw new Error("SMS_PROVIDER=console não envia SMS: escolhe ombala ou http em produção");
     if (env.SMS_PROVIDER === "ombala" && !env.OMBALA_API_TOKEN) throw new Error("OMBALA_API_TOKEN tem de ser definido com SMS_PROVIDER=ombala");
     if (env.SMS_PROVIDER === "http" && !env.SMS_HTTP_URL) throw new Error("SMS_HTTP_URL tem de ser definido com SMS_PROVIDER=http");
+    if (env.EMAIL_PROVIDER === "http" && (!env.EMAIL_HTTP_URL || !env.EMAIL_HTTP_TOKEN || env.EMAIL_HTTP_TOKEN.length < 32)) throw new Error("EMAIL_HTTP_URL e EMAIL_HTTP_TOKEN têm de ser definidos com EMAIL_PROVIDER=http");
     if (env.WHATSAPP_PROVIDER === "evolution" && !(env.EVOLUTION_API_URL && env.EVOLUTION_API_KEY)) throw new Error("EVOLUTION_API_URL e EVOLUTION_API_KEY têm de ser definidos com WHATSAPP_PROVIDER=evolution");
     if (env.WHATSAPP_PROVIDER === "meta" && !(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID)) throw new Error("WHATSAPP_TOKEN e WHATSAPP_PHONE_ID têm de ser definidos com WHATSAPP_PROVIDER=meta");
   }

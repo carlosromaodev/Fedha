@@ -110,3 +110,25 @@ describe("configuração", () => {
     expect(m.outbox).toHaveLength(0);
   });
 });
+
+describe("relay privado de email", () => {
+  const cfg = {...base, NODE_ENV: "production" as const, EMAIL_PROVIDER: "http" as const, EMAIL_HTTP_URL: "http://fedha-production-email-relay:8080/v1/send", EMAIL_HTTP_TOKEN: "x".repeat(48)};
+  it("envia só para o relay com token interno e sem chave do fornecedor", async () => {
+    const f = fakeFetch([{status:200}]);
+    const m = new DefaultMessenger(cfg, silent, {fetch:f.fn});
+    await m.email("person@example.test","O teu código Fedha Live","exemplo");
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]!.url).toBe(cfg.EMAIL_HTTP_URL);
+    expect(f.calls[0]!.init.headers).toMatchObject({Authorization:"Bearer "+cfg.EMAIL_HTTP_TOKEN});
+    expect(JSON.parse(f.calls[0]!.init.body as string)).toEqual({to:"person@example.test",subject:"O teu código Fedha Live",text:"exemplo"});
+    expect(m.outbox).toHaveLength(0);
+  });
+  it("falha sem reenviar nem recorrer à consola quando o relay falha", async () => {
+    const f = fakeFetch([{status:502}]);
+    const m = new DefaultMessenger(cfg, silent, {fetch:f.fn});
+    await expect(m.email("person@example.test","x","x")).rejects.toThrow("Relay de email falhou");
+    expect(f.calls).toHaveLength(1);
+    await expect(new DefaultMessenger({...cfg, EMAIL_HTTP_TOKEN:undefined},silent,{fetch:f.fn}).email("person@example.test","x","x")).rejects.toThrow("Relay de email não configurado");
+    await expect(new DefaultMessenger({...cfg, EMAIL_PROVIDER:"console"},silent).email("person@example.test","x","123456")).rejects.toThrow("Envio de email desativado");
+  });
+});
